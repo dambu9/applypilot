@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sample Corp Careers — Workday Account & Apply Demo</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; color: #0f172a; padding: 32px 16px; }
+    .card { max-width: 520px; margin: 0 auto 18px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; box-shadow: 0 4px 16px rgba(15,23,42,0.05); }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    .muted { font-size: 13px; color: #475569; margin-bottom: 16px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+    input[type="text"], input[type="password"] { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    button { padding: 10px 16px; border: none; border-radius: 8px; background: #0b57d0; color: #fff; font-weight: 600; cursor: pointer; margin-top: 12px; }
+    .link-btn { background: none; color: #0b57d0; padding: 0; margin-top: 10px; text-decoration: underline; }
+    .hidden { display: none; }
+    .consent { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 12.5px; font-weight: 400; }
+    .status { padding: 10px 12px; border-radius: 8px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 13px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Principal Engineer — Sample Corp (Workday Demo)</h1>
+    <div class="muted">Simulates Workday's real <code>data-automation-id</code> Sign In → Create Account → Verify Email flow.</div>
+    <button type="button" data-automation-id="adventureButton" id="btn-start">Apply</button>
+    <div id="choice-panel" class="hidden" style="margin-top: 12px;">
+      <button type="button" data-automation-id="autofillWithResume" id="btn-resume">Autofill with Resume</button>
+      <button type="button" data-automation-id="applyManually" id="btn-manual" style="background:#475569;">Apply Manually</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="auth-card" data-automation-id="authSection">
+    <form data-automation-id="signInForm" id="signin-form">
+      <h2 data-automation-id="authHeader">Sign In</h2>
+      <label for="si-email">Email Address</label>
+      <input id="si-email" data-automation-id="email" type="text" />
+      <label for="si-pass">Password</label>
+      <input id="si-pass" data-automation-id="password" type="password" />
+      <button type="submit">Sign In</button>
+      <div>
+        Don't have an account yet?
+        <button type="button" class="link-btn" data-automation-id="createAccountLink" id="go-create">Create Account</button>
+      </div>
+    </form>
+
+    <form data-automation-id="createAccountForm" id="create-form" class="hidden">
+      <h2 data-automation-id="authHeader">Create Account</h2>
+      <label for="ca-email">Email Address *</label>
+      <input id="ca-email" data-automation-id="email" type="text" />
+      <label for="ca-pass">Password *</label>
+      <input id="ca-pass" data-automation-id="password" type="password" />
+      <label for="ca-verify">Verify New Password *</label>
+      <input id="ca-verify" data-automation-id="verifyPassword" type="password" />
+      <label class="consent">
+        <input id="ca-consent" type="checkbox" data-automation-id="createAccountCheckbox" />
+        <span>I read and acknowledge the privacy notice (ApplyPilot highlights this box without auto-checking it).</span>
+      </label>
+      <button type="submit" data-automation-id="createAccountSubmitButton">Create Account</button>
+    </form>
+
+    <div id="verify-banner" data-automation-id="emailVerificationBanner" class="status hidden">
+      A verification email has been sent to your inbox. Please verify your email to activate your Workday account.
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('btn-start').addEventListener('click', () => {
+      document.getElementById('choice-panel').classList.remove('hidden');
+    });
+    const showAuth = () => document.getElementById('auth-card').classList.remove('hidden');
+    document.getElementById('btn-manual').addEventListener('click', showAuth);
+    document.getElementById('btn-resume').addEventListener('click', showAuth);
+    document.getElementById('go-create').addEventListener('click', () => {
+      document.getElementById('signin-form').classList.add('hidden');
+      document.getElementById('create-form').classList.remove('hidden');
+    });
+    document.getElementById('signin-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      alert('Demo Sign In — manual only.');
+    });
+    document.getElementById('create-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!document.getElementById('ca-consent').checked) {
+        alert('Please tick the privacy consent checkbox first.');
+        return;
+      }
+      document.getElementById('create-form').classList.add('hidden');
+      document.getElementById('verify-banner').classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

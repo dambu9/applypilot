@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ApplyPilot Unit Tests</title>
+</head>
+<body>
+  <pre id="test-output">Running...</pre>
+  <script src="../shared/defaults.js"></script>
+  <script src="../shared/field-matcher.js"></script>
+  <script src="../shared/account-helper.js"></script>
+  <script src="../shared/storage.js"></script>
+  <script>
+    (function () {
+      const M = window.ApplyPilotMatcher;
+      const D = window.ApplyPilotDefaults;
+      const A = window.ApplyPilotAccount;
+      const S = window.ApplyPilotStorage;
+
+      const results = [];
+      let passed = 0;
+      let failed = 0;
+
+      function test(name, fn) {
+        try {
+          fn();
+          passed++;
+          results.push('PASS: ' + name);
+        } catch (err) {
+          failed++;
+          results.push('FAIL: ' + name + ' -> ' + (err && err.message ? err.message : err));
+        }
+      }
+
+      function assertEq(actual, expected, msg) {
+        if (actual !== expected) {
+          throw new Error((msg ? msg + ' | ' : '') + 'expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+        }
+      }
+
+      function assertTrue(val, msg) {
+        if (!val) throw new Error(msg || 'expected truthy value');
+      }
+
+      // 1. Field matching tests
+      test('matches firstName via autocomplete/name/label', () => {
+        const m = M.matchField({ tag: 'input', type: 'text', name: 'first_name', label: 'First Name *' });
+        assertEq(m && m.key, 'firstName');
+      });
+
+      test('matches Workday camelCase legalNameSection_lastName', () => {
+        const m = M.matchField({ tag: 'input', type: 'text', dataAttr: 'legalNameSection_lastName', label: 'Family Name' });
+        assertEq(m && m.key, 'lastName');
+      });
+
+      test('matches fullName when not first/last/company', () => {
+        const m = M.matchField({ tag: 'input', type: 'text', name: '_systemfield_name', label: 'Full Name' });
+        assertEq(m && m.key, 'fullName');
+      });
+
+      test('does NOT match company name as fullName', () => {
+        const m = M.matchField({ tag: 'input', type: 'text', name: 'company_name', label: 'Company Name' });
+        assertTrue(!m || m.key !== 'fullName', 'should not match fullName, got ' + (m && m.key));
+        assertEq(m && m.key, 'currentCompany');
+      });
+
+      test('matches email and phone correctly', () => {
+        assertEq(M.matchField({ tag: 'input', type: 'email', name: 'email', label: 'Email Address' }).key, 'email');
+        assertEq(M.matchField({ tag: 'input', type: 'tel', name: 'phone', label: 'Phone Number' }).key, 'phone');
+      });
+
+      test('matches Lever LinkedIn / GitHub / Portfolio URLs', () => {
+        assertEq(M.matchField({ tag: 'input', type: 'url', name: 'urls[LinkedIn]', label: 'LinkedIn URL' }).key, 'linkedin');
+        assertEq(M.matchField({ tag: 'input', type: 'url', name: 'urls[GitHub]', label: 'GitHub' }).key, 'github');
+        assertEq(M.matchField({ tag: 'input', type: 'url', name: 'urls[Portfolio]', label: 'Portfolio Website' }).key, 'portfolio');
+      });
+
+      test('matches resume file input but ignores cover letter file input', () => {
+        assertEq(M.matchField({ tag: 'input', type: 'file', name: 'resume', label: 'Upload Resume / CV' }).key, 'resume');
+        assertEq(M.matchField({ tag: 'input', type: 'file', name: 'cover_letter_file', label: 'Cover Letter Upload' }), null);
+      });
+
+      test('matches cover letter textarea', () => {
+        assertEq(M.matchField({ tag: 'textarea', name: 'cover_letter', label: 'Cover Letter' }).key, 'coverLetterText');
+      });
+
+      test('matches work authorization & sponsorship radio questions', () => {
+        assertEq(
+          M.matchField({ tag: 'input', type: 'radio', name: 'q1', label: 'Are you legally authorized to work in the United States?' }).key,
+          'workAuthorized'
+        );
+        assertEq(
+          M.matchField({ tag: 'input', type: 'radio', name: 'q2', label: 'Will you now or in the future require sponsorship for employment visa status?' }).key,
+          'requireSponsorship'
+        );
+      });
+
+      test('skips EEO fields when opt-in is false, matches when true', () => {
+        assertEq(M.matchField({ tag: 'select', name: 'gender', label: 'Gender' }, { includeEeo: false }), null);
+        assertEq(M.matchField({ tag: 'select', name: 'gender', label: 'Gender' }, { includeEeo: true }).key, 'gender');
+      });
+
+      test('blocks sensitive fields (password, OTP, captcha, search, SSN)', () => {
+        assertEq(M.matchField({ tag: 'input', type: 'password', name: 'password', label: 'Password' }), null);
+        assertEq(M.matchField({ tag: 'input', type: 'text', name: 'otp', label: 'Verification Code' }), null);
+        assertEq(M.matchField({ tag: 'input', type: 'text', name: 'g-recaptcha', label: 'CAPTCHA' }), null);
+        assertEq(M.matchField({ tag: 'input', type: 'search', name: 'q', placeholder: 'Search jobs' }), null);
+        assertEq(M.matchField({ tag: 'input', type: 'text', name: 'ssn', label: 'Social Security Number' }), null);
+      });
+
+      // 2. Option matching tests
+      test('matches country synonyms', () => {
+        const opts = [
+          { value: '', text: '-- Select --' },
+          { value: 'US', text: 'United States of America' },
+          { value: 'IN', text: 'India' },
+          { value: 'UK', text: 'United Kingdom' }
+        ];
+        assertEq(M.matchOption(opts, 'United States').value, 'US');
+        assertEq(M.matchOption(opts, 'USA').value, 'US');
+        assertEq(M.matchOption(opts, 'in').value, 'IN');
+      });
+
+      test('matches degree synonyms', () => {
+        const opts = [
+          { value: '', text: 'Choose...' },
+          { value: 'bs', text: "Bachelor's Degree" },
+          { value: 'ms', text: "Master's Degree" }
+        ];
+        assertEq(M.matchOption(opts, 'Bachelor of Science').value, 'bs');
+        assertEq(M.matchOption(opts, 'B.Tech').value, 'bs');
+        assertEq(M.matchOption(opts, 'MS').value, 'ms');
+      });
+
+      test('matches Yes/No authorization phrases safely', () => {
+        const opts = [
+          { value: 'yes', text: 'Yes, I am authorized to work' },
+          { value: 'no', text: 'No, I am not authorized to work' }
+        ];
+        assertEq(M.matchOption(opts, 'Yes').value, 'yes');
+        assertEq(M.matchOption(opts, 'No').value, 'no');
+      });
+
+      // 3. ATS detection
+      test('detects common ATS hosts', () => {
+        assertEq(M.detectAts('https://boards.greenhouse.io/acme/jobs/12345'), 'Greenhouse');
+        assertEq(M.detectAts('https://jobs.lever.co/stripe/abc'), 'Lever');
+        assertEq(M.detectAts('https://acme.wd5.myworkdayjobs.com/en-US/careers'), 'Workday');
+        assertEq(M.detectAts('https://jobs.ashbyhq.com/openai/123'), 'Ashby');
+        assertEq(M.detectAts('https://www.linkedin.com/jobs/view/12345/'), 'LinkedIn');
+        assertEq(M.detectAts('https://careers.example.com/jobs/1'), 'Company Site');
+      });
+
+      // 4. Skill match & template rendering
+      test('computes skill match percentage accurately', () => {
+        const res = M.computeSkillMatch(
+          'Experience with TypeScript, React, Node.js, Docker, and Kubernetes.',
+          { skills: 'TypeScript, React, Python' }
+        );
+        assertEq(res.jobKeywords.length, 5);
+        assertEq(res.matched.length, 2);
+        assertEq(res.missing.length, 3);
+        assertEq(res.score, 40);
+      });
+
+      test('renders cover letter template with placeholders', () => {
+        const out = M.renderTemplate(
+          'Hi {{company}}, applying for {{role}} as {{fullName}} ({{topSkills}}).',
+          { firstName: 'Alex', lastName: 'Patel', skills: 'Python, React' },
+          { company: 'Acme', title: 'Frontend Engineer', description: 'Looking for React skills' }
+        );
+        assertTrue(out.includes('Hi Acme, applying for Frontend Engineer as Alex Patel (react).'), 'unexpected: ' + out);
+      });
+
+      // 5. CSV escaping
+      test('exports tracker CSV with proper escaping', () => {
+        const csv = S.applicationsToCsv([
+          {
+            title: 'Senior Engineer, Platform',
+            company: 'Acme "Cloud"',
+            location: 'Remote',
+            status: 'Applied',
+            ats: 'Greenhouse',
+            appliedAt: '2026-12-19T12:00:00Z',
+            url: 'https://boards.greenhouse.io/acme/jobs/1',
+            notes: 'Line1\nLine2'
+          }
+        ]);
+        assertTrue(csv.includes('"Senior Engineer, Platform"'));
+        assertTrue(csv.includes('"Acme ""Cloud"""'));
+        assertTrue(csv.includes('2026-12-19'));
+      });
+
+      // 6. LinkedIn Scout & Account Helper tests
+      test('builds LinkedIn search URL with filters', () => {
+        const url = A.buildLinkedInSearchUrl({
+          keywords: 'Full Stack Engineer',
+          location: 'Bengaluru',
+          easyApplyOnly: true,
+          remoteOnly: true,
+          datePosted: 'r604800',
+          experienceLevel: '3'
+        });
+        assertTrue(url.startsWith('https://www.linkedin.com/jobs/search/?'));
+        assertTrue(url.includes('f_AL=true'));
+        assertTrue(url.includes('f_WT=2'));
+        assertTrue(url.includes('f_TPR=r604800'));
+        assertTrue(url.includes('f_E=3'));
+        assertTrue(url.includes('keywords=Full%20Stack%20Engineer'));
+        assertTrue(url.includes('location=Bengaluru'));
+      });
+
+      test('extracts LinkedIn job IDs and detects LinkedIn Jobs URLs', () => {
+        assertTrue(A.isLinkedInJobsUrl('https://www.linkedin.com/jobs/search/?keywords=react'));
+        assertTrue(A.isLinkedInJobsUrl('https://in.linkedin.com/jobs/view/principal-engineer-at-mulya-technologies-4480931445'));
+        assertEq(A.isLinkedInJobsUrl('https://www.linkedin.com/feed/'), false);
+        assertEq(A.extractLinkedInJobId('https://www.linkedin.com/jobs/view/4123456789/'), '4123456789');
+        assertEq(A.extractLinkedInJobId('https://in.linkedin.com/jobs/view/principal-engineer-ams-circuit-design-%E2%80%93-high-speed-serdes-at-mulya-technologies-4480931445?position=2'), '4480931445');
+        assertEq(A.extractLinkedInJobId('urn:li:jobPosting:4478773128'), '4478773128');
+        assertEq(A.extractLinkedInJobId('https://www.linkedin.com/jobs/search/?currentJobId=9876543210&keywords=python'), '9876543210');
+      });
+
+      test('scores scouted jobs and filters excluded keywords', () => {
+        const good = A.scoreScoutedJob(
+          { title: 'React Node Engineer', company: 'Acme', location: 'Remote', isEasyApply: true, snippet: 'TypeScript AWS' },
+          { keywords: 'React Node', excludeKeywords: 'intern, junior', remoteOnly: true },
+          { skills: 'React, TypeScript, Node.js, AWS' }
+        );
+        assertEq(good.excluded, false);
+        assertTrue(good.score >= 85, 'expected high score, got ' + good.score);
+
+        const bad = A.scoreScoutedJob(
+          { title: 'Software Intern', company: 'Acme', location: 'Remote', isEasyApply: true },
+          { keywords: 'Software', excludeKeywords: 'intern, junior' },
+          { skills: 'Python' }
+        );
+        assertEq(bad.excluded, true);
+        assertEq(bad.excludedTerm, 'intern');
+      });
+
+      test('generates strong password with mixed character classes', () => {
+        const pw = A.generateStrongPassword(16);
+        assertEq(pw.length, 16);
+        assertTrue(/[A-Z]/.test(pw), 'missing uppercase');
+        assertTrue(/[a-z]/.test(pw), 'missing lowercase');
+        assertTrue(/[0-9]/.test(pw), 'missing digit');
+        assertTrue(/[!@#$%&*?\-_+=]/.test(pw), 'missing symbol');
+      });
+
+      test('extracts normalized portal domain keys', () => {
+        assertEq(A.getPortalDomainKey('https://acme.wd5.myworkdayjobs.com/en-US/careers'), 'acme.wd5.myworkdayjobs.com');
+        assertEq(A.getPortalDomainKey('https://www.linkedin.com/jobs/view/123'), 'linkedin.com');
+      });
+
+      test('detects signup vs signin vs normal application pages', () => {
+        assertEq(
+          A.detectAuthPageType({ passwordCount: 2, hasConfirmPassword: true, hasEmailInput: true, text: 'Create Account', url: 'https://acme.myworkdayjobs.com/create' }),
+          'signup'
+        );
+        assertEq(
+          A.detectAuthPageType({ passwordCount: 1, hasConfirmPassword: false, hasEmailInput: true, heading: 'Sign In', text: 'Sign in Forgot password Create Account', url: 'https://acme.myworkdayjobs.com/login' }),
+          'signin'
+        );
+        assertEq(
+          A.detectAuthPageType({ passwordCount: 0, hasConfirmPassword: false, hasEmailInput: true, text: 'First Name Last Name Resume', url: 'https://boards.greenhouse.io/acme/jobs/1' }),
+          'none'
+        );
+      });
+
+      // 7. Resume Tailoring & Printable HTML tests
+      test('builds fallback master resume from profile fields', () => {
+        const md = M.buildMasterResumeFallback({
+          firstName: 'Alex',
+          lastName: 'Patel',
+          email: 'alex@example.com',
+          currentTitle: 'Principal Engineer',
+          currentCompany: 'Acme',
+          skills: 'TypeScript, Python, AWS'
+        });
+        assertTrue(md.includes('# Alex Patel'));
+        assertTrue(md.includes('## Skills'));
+        assertTrue(md.includes('TypeScript, Python, AWS'));
+      });
+
+      test('offline resume tailor prioritizes matching skills and lists honest gaps', () => {
+        const res = M.tailorResumeOffline(
+          '# Alex\n\n## Skills\nFigma, Python, React, TypeScript',
+          { skills: 'Figma, Python, React, TypeScript' },
+          { title: 'Staff Engineer', company: 'Beta', description: 'Seeking React, TypeScript, Kubernetes, and Docker.' }
+        );
+        assertTrue(res.tailoredResume.includes('React, TypeScript, Figma, Python'), 'expected matched skills first: ' + res.tailoredResume);
+        assertTrue(res.emphasizedKeywords.includes('react'));
+        assertTrue(res.gapsToAddress.includes('kubernetes'));
+        assertTrue(!res.tailoredResume.toLowerCase().includes('kubernetes'), 'must not fabricate missing skill in resume body');
+      });
+
+      test('printable resume HTML escapes XSS and avoids inline scripts', () => {
+        const html = M.buildPrintableResumeHtml('# <scr' + 'ipt>alert(1)</scr' + 'ipt>\n## Skills\n- **React** & AWS', 'Test <Role>');
+        assertTrue(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+        assertTrue(html.includes('<strong>React</strong> &amp; AWS'));
+        assertTrue(!html.includes('onclick='));
+      });
+
+      // 8. Workday flow classification & password compatibility tests
+      test('detects Workday URLs and classifies Workday stages', () => {
+        assertTrue(A.isWorkdayUrl('https://acme.wd5.myworkdayjobs.com/en-US/careers/job/123'));
+        assertEq(A.isWorkdayUrl('https://www.linkedin.com/jobs/view/123'), false);
+        assertEq(A.classifyWorkdayPage({ hasVerifyEmailBanner: true }), 'verify-email');
+        assertEq(A.classifyWorkdayPage({ hasCreateAccountForm: true, passwordCount: 2 }), 'signup');
+        assertEq(A.classifyWorkdayPage({ hasSignInForm: true, passwordCount: 1 }), 'signin');
+        assertEq(A.classifyWorkdayPage({ hasApplyChoiceModal: true }), 'apply-entry');
+        assertEq(A.classifyWorkdayPage({ hasProgressBar: true, hasBottomNextButton: true }), 'application-step');
+      });
+
+      test('detects Workday signup/signin forms even with data-automation-id flags', () => {
+        assertEq(
+          A.detectAuthPageType({ hasCreateAccountForm: true, passwordCount: 2, hasConfirmPassword: true, hasEmailInput: true }),
+          'signup'
+        );
+        assertEq(
+          A.detectAuthPageType({ hasSignInForm: true, hasCreateAccountForm: false, passwordCount: 1, hasEmailInput: true }),
+          'signin'
+        );
+      });
+
+      test('generated passwords avoid legacy-rejected symbols (& < > ")', () => {
+        for (let i = 0; i < 10; i++) {
+          const pw = A.generateStrongPassword(16);
+          assertTrue(!/[&<>"]/.test(pw), 'contains disallowed char: ' + pw);
+        }
+      });
+
+      // 9. Resume-to-profile parser tests
+      test('parses firstName, lastName, email, phone, links, skills from resume text', () => {
+        const res = M.parseResumeTextToProfile(
+          'RESUME\nYASHWANTH REDDY\nyashwanth@example.com | +91 98765 43210\nlinkedin.com/in/yashwanth-r | github.com/yashwanth | https://yashwanth.dev\n\n## Skills\nPython, TypeScript, React, AWS\n\n## Education\nB.Tech Computer Science, CGPA: 8.9'
+        );
+        assertEq(res.firstName, 'Yashwanth');
+        assertEq(res.lastName, 'Reddy');
+        assertEq(res.fullName, 'Yashwanth Reddy');
+        assertEq(res.email, 'yashwanth@example.com');
+        assertEq(res.linkedin, 'https://linkedin.com/in/yashwanth-r');
+        assertEq(res.github, 'https://github.com/yashwanth');
+        assertEq(res.portfolio, 'https://yashwanth.dev');
+        assertEq(res.degree, 'Bachelor of Science');
+        assertEq(res.gpa, '8.9');
+        assertTrue(res.skills.toLowerCase().includes('typescript'));
+      });
+
+      test('parses markdown header name with pipe suffix', () => {
+        const res = M.parseResumeTextToProfile('# Priya Sharma | Senior Engineer\npriya@example.com');
+        assertEq(res.firstName, 'Priya');
+        assertEq(res.lastName, 'Sharma');
+        assertEq(res.email, 'priya@example.com');
+      });
+
+      // 10. LinkedIn multi-location & Remote filtering tests
+      test('filters scouted jobs strictly by single/multi location & aliases', () => {
+        assertEq(A.matchesLocationFilter({ location: 'Greater Hyderabad Area' }, 'Hyderabad'), true);
+        assertEq(A.matchesLocationFilter({ location: 'Bengaluru, Karnataka, India' }, 'Hyderabad'), false);
+        assertEq(A.matchesLocationFilter({ location: 'Bangalore, India' }, 'Hyderabad, Bengaluru'), true);
+        assertEq(A.matchesLocationFilter({ location: 'Pune, Maharashtra, India' }, 'Hyderabad, Bengaluru'), false);
+        const badLoc = A.scoreScoutedJob(
+          { title: 'Principal Engineer', company: 'Acme', location: 'Mumbai, India' },
+          { keywords: 'Principal Engineer', location: 'Hyderabad, India' },
+          { skills: 'Java' }
+        );
+        assertEq(badLoc.excluded, true);
+        assertEq(badLoc.excludedReason, 'location');
+      });
+
+      test('buildLinkedInSearchUrl handles multi-city & Remote properly with %20 encoding', () => {
+        const u1 = A.buildLinkedInSearchUrl({ keywords: 'Principal Engineer', location: 'Hyderabad, India', easyApplyOnly: true, datePosted: 'r604800' });
+        assertTrue(u1.includes('location=Hyderabad%2C%20India'), 'expected City, Country intact: ' + u1);
+        const u2 = A.buildLinkedInSearchUrl({ keywords: 'Java Engineer', location: 'Hyderabad, Bengaluru, Remote', experienceLevel: '4' });
+        assertTrue(u2.includes('location=Hyderabad'), 'expected first physical city: ' + u2);
+        assertTrue(u2.includes('f_WT=2'), 'expected Remote flag extracted: ' + u2);
+        assertTrue(!u2.includes('Bengaluru'), 'should not send multi-city string to LinkedIn location param: ' + u2);
+      });
+
+      // 11. SAP SuccessFactors & Oracle Taleo tests
+      test('detects SAP SuccessFactors and Taleo ATS hosts', () => {
+        assertEq(M.detectAts('https://career2.successfactors.eu/portalcareer?_s.crb=abc'), 'SAP SuccessFactors');
+        assertEq(M.detectAts('https://uhg.taleo.net/careersection/iam/accessmanagement/login.jsf'), 'Taleo');
+      });
+
+      test('matches SuccessFactors fbclc_* fields cleanly', () => {
+        assertEq(M.matchField({ tag: 'input', type: 'text', id: 'fbclc_userName', name: 'fbclc_userName' }).key, 'email');
+        assertEq(M.matchField({ tag: 'input', type: 'text', id: 'fbclc_fName', name: 'fbclc_fName' }).key, 'firstName');
+        assertEq(M.matchField({ tag: 'input', type: 'text', id: 'fbclc_lName', name: 'fbclc_lName' }).key, 'lastName');
+        assertEq(M.matchField({ tag: 'input', type: 'tel', id: 'fbclc_phoneNumber', name: 'fbclc_phoneNumber' }).key, 'phone');
+        assertEq(M.matchField({ tag: 'select', id: 'fbclc_country', name: 'fbclc_country' }).key, 'country');
+      });
+
+      test('detects Taleo login.jsf sign-in wall', () => {
+        assertEq(
+          A.detectAuthPageType({
+            passwordCount: 1,
+            hasEmailInput: true,
+            text: 'Registered User New User Forgot Password',
+            url: 'https://uhg.taleo.net/careersection/iam/accessmanagement/login.jsf'
+          }),
+          'signin'
+        );
+      });
+
+      // 12. Multi-Provider AI registry & config tests
+      test('resolves all 7 AI providers with per-provider keys & legacy migration', () => {
+        assertEq(Object.keys(D.AI_PROVIDERS).length, 7);
+        const gem = D.resolveAiConfig({ aiProvider: 'gemini', aiApiKey: 'g-legacy', aiModel: 'models/gemini-2.0-flash' });
+        assertEq(gem.model, 'gemini-3.8-flash');
+        assertEq(gem.apiKey, 'g-legacy');
+        assertEq(gem.supportsPdf, true);
+
+        const claude = D.resolveAiConfig({ aiProvider: 'anthropic', aiKeys: { anthropic: 'c-key' } });
+        assertEq(claude.supportsPdf, true);
+        assertEq(claude.ready, true);
+
+        const ollama = D.resolveAiConfig({ aiProvider: 'ollama' });
+        assertEq(ollama.requiresKey, false);
+        assertEq(ollama.ready, true);
+        assertEq(ollama.baseUrl, 'http://localhost:11434');
+
+        const customMissing = D.resolveAiConfig({ aiProvider: 'custom' });
+        assertEq(customMissing.ready, false);
+        const customReady = D.resolveAiConfig({ aiProvider: 'custom', aiBaseUrls: { custom: 'http://localhost:1234/v1' } });
+        assertEq(customReady.ready, true);
+      });
+
+      test('builds OpenAI-compatible chat completions URLs cleanly', () => {
+        assertEq(D.buildChatCompletionsUrl('https://api.groq.com/openai/v1'), 'https://api.groq.com/openai/v1/chat/completions');
+        assertEq(D.buildChatCompletionsUrl('http://localhost:1234/'), 'http://localhost:1234/v1/chat/completions');
+        assertEq(D.buildChatCompletionsUrl('https://example.com/v1/chat/completions'), 'https://example.com/v1/chat/completions');
+      });
+
+      // Summary
+      results.push('---');
+      results.push(`SUMMARY: ${passed} passed, ${failed} failed`);
+      document.getElementById('test-output').textContent = results.join('\n');
+      document.title = failed === 0 ? 'TESTS_PASSED' : 'TESTS_FAILED';
+    })();
+  </script>
+</body>
+</html>

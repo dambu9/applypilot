@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ApplyPilot</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="mode-popup">
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <img src="../icons/icon32.png" alt="ApplyPilot" class="brand-logo" />
+        <div class="brand-text">
+          <h1>ApplyPilot</h1>
+          <span class="brand-sub">Job Application Copilot</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-open-sidepanel" class="icon-btn" title="Pin in Side Panel" aria-label="Open Side Panel">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="15" y1="3" x2="15" y2="21"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-bar" role="tablist">
+      <button class="tab-btn active" data-tab="apply" role="tab" aria-selected="true">Apply</button>
+      <button class="tab-btn" data-tab="scout" role="tab" aria-selected="false">
+        Scout <span id="scout-count-badge" class="badge-pill">0</span>
+      </button>
+      <button class="tab-btn" data-tab="tracker" role="tab" aria-selected="false">
+        Track <span id="tracker-count-badge" class="badge-pill">0</span>
+      </button>
+      <button class="tab-btn" data-tab="profile" role="tab" aria-selected="false">Profile</button>
+      <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false">Settings</button>
+    </nav>
+
+    <!-- Main Scroll Area -->
+    <main class="main-content">
+      <!-- Status Toast Banner inside UI -->
+      <div id="ui-toast" class="ui-toast hidden" role="status"></div>
+
+      <!-- TAB 1: APPLY -->
+      <section id="tab-apply" class="tab-panel active">
+        <div class="card job-card">
+          <div class="card-header-row">
+            <span id="job-ats-badge" class="ats-badge">Detecting...</span>
+            <button id="btn-refresh-job" class="link-btn" title="Re-scan active tab">Refresh</button>
+          </div>
+          <h2 id="job-title" class="job-title">Scanning current tab...</h2>
+          <div class="job-meta">
+            <span id="job-company">—</span>
+            <span id="job-location-sep" class="meta-dot hidden">•</span>
+            <span id="job-location"></span>
+          </div>
+          <div id="job-match-box" class="match-box hidden">
+            <div class="match-header">
+              <span class="match-label">Keyword Match</span>
+              <span id="match-score-text" class="match-score">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="match-progress-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div id="match-chips" class="chip-group"></div>
+          </div>
+        </div>
+
+        <div id="profile-incomplete-banner" class="alert-banner hidden">
+          <span>Add your name, email &amp; links in <strong>Profile</strong> to unlock instant autofill.</span>
+          <button id="btn-go-profile" class="link-btn">Setup</button>
+        </div>
+
+        <div class="primary-actions">
+          <div style="display:grid; grid-template-columns: 1.55fr 1fr; gap:6px;">
+            <button id="btn-autofill" class="btn btn-primary btn-lg">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+              </svg>
+              Autofill Form
+            </button>
+            <button id="btn-fill-next" class="btn btn-soft btn-lg" title="Fill this step and click Next / Save & Continue if all required fields are complete (never submits)">
+              Fill &amp; Next →
+            </button>
+          </div>
+          <div class="secondary-action-row">
+            <button id="btn-undo" class="btn btn-secondary" disabled>Undo</button>
+            <button id="btn-save-job" class="btn btn-secondary">Save to Tracker</button>
+            <button id="btn-mark-applied" class="btn btn-soft">Mark Applied</button>
+          </div>
+        </div>
+
+        <div id="autofill-result" class="result-banner hidden"></div>
+
+        <!-- LinkedIn Easy Apply Helper (auto-shown when modal is open) -->
+        <div id="easy-apply-card" class="card easy-apply-card hidden">
+          <div class="card-header-row">
+            <h3 class="section-title">LinkedIn Easy Apply Open</h3>
+            <span id="easy-apply-stage" class="easy-badge">Step</span>
+          </div>
+          <div class="progress-track mt-8">
+            <div id="easy-apply-progress" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="easy-apply-unanswered-wrap" class="hidden mt-8">
+            <div class="match-label">Remaining empty fields:</div>
+            <ul id="easy-apply-unanswered" class="unanswered-list"></ul>
+          </div>
+          <p class="helper-note">Click <strong>Autofill This Form</strong> to fill this step, then click the highlighted Next/Review button.</p>
+        </div>
+
+        <!-- Workday / External ATS Portal Flow Helper -->
+        <div id="workday-flow-card" class="card account-card hidden">
+          <div class="card-header-row">
+            <h3 id="workday-card-title" class="section-title">Workday Application Flow</h3>
+            <span id="workday-stage-badge" class="ats-badge">Workday</span>
+          </div>
+          <p id="workday-card-desc" class="helper-note" style="margin-top: 0"></p>
+          <div id="workday-entry-actions" class="btn-row mt-8 hidden">
+            <button id="btn-wd-start" class="btn btn-primary btn-sm" type="button">Start Apply</button>
+            <button id="btn-wd-resume" class="btn btn-soft btn-sm" type="button">Autofill w/ Resume</button>
+            <button id="btn-wd-manual" class="btn btn-secondary btn-sm" type="button">Apply Manually</button>
+          </div>
+          <div id="workday-dropdowns-wrap" class="hidden mt-8">
+            <div class="match-label">Custom dropdowns to pick manually:</div>
+            <ul id="workday-dropdowns-list" class="unanswered-list"></ul>
+          </div>
+        </div>
+
+        <!-- Portal Account / Signup Helper (auto-shown on Sign In or Create Account walls) -->
+        <div id="account-helper-card" class="card account-card hidden">
+          <div class="card-header-row">
+            <h3 id="account-card-title" class="section-title">Portal Account Helper</h3>
+            <span id="account-domain-badge" class="ats-badge">Portal</span>
+          </div>
+          <p id="account-card-desc" class="helper-note" style="margin-top: 0"></p>
+          <div id="account-existing-note" class="alert-banner hidden mt-8" style="background: var(--success-bg); border-color: var(--success-border); color: var(--success);"></div>
+          <div id="account-signin-actions" class="btn-row mt-8 hidden">
+            <button id="btn-switch-signup" class="btn btn-primary btn-sm">Switch to Create Account</button>
+            <button id="btn-mark-account-exists" class="btn btn-secondary btn-sm">I Already Have an Account</button>
+          </div>
+          <div id="account-signup-actions" class="hidden mt-8">
+            <div class="password-preview-row">
+              <input id="signup-password-preview" type="text" class="input" readonly placeholder="Generated strong password" />
+              <button id="btn-regen-password" class="btn btn-secondary btn-sm" title="Generate new password">New</button>
+              <button id="btn-copy-password" class="btn btn-soft btn-sm">Copy</button>
+            </div>
+            <div class="btn-row">
+              <button id="btn-prefill-signup" class="btn btn-primary btn-sm">Prefill Account Form</button>
+              <button id="btn-save-account-meta" class="btn btn-secondary btn-sm">Mark Account Created</button>
+            </div>
+            <p class="helper-note">Password is generated locally in memory and <strong>never saved</strong> by ApplyPilot — save it in Chrome Password Manager, complete any CAPTCHA/email verification, then click Create Account.</p>
+          </div>
+        </div>
+
+        <!-- Cover Letter & Answer Helper -->
+        <div class="card">
+          <div class="card-header-row">
+            <h3 class="section-title">Cover Letter &amp; Quick Answer</h3>
+            <div class="inline-actions">
+              <button id="btn-gen-template" class="chip-btn active" data-mode="template">Template</button>
+              <button id="btn-gen-ai" class="chip-btn" data-mode="ai">AI Draft</button>
+            </div>
+          </div>
+          <div id="ai-prompt-row" class="ai-prompt-row hidden">
+            <input id="ai-question-input" type="text" class="input" placeholder="Optional: paste a screening question to answer..." />
+          </div>
+          <textarea id="cover-letter-output" class="textarea" rows="6" placeholder="Click Template or AI Draft to generate tailored text for this job..."></textarea>
+          <div class="btn-row mt-8">
+            <button id="btn-copy-letter" class="btn btn-secondary btn-sm">Copy Text</button>
+            <button id="btn-insert-letter" class="btn btn-soft btn-sm">Insert in Focused Field</button>
+          </div>
+          <p class="helper-note">Always review autofilled fields and drafts before submitting.</p>
+        </div>
+
+        <!-- Resume Tailor (Offline + Gemini AI) -->
+        <div class="card">
+          <div class="card-header-row">
+            <h3 class="section-title">Resume Tailor</h3>
+            <div class="inline-actions">
+              <button id="btn-tailor-offline" class="chip-btn" type="button">Quick Tailor</button>
+              <button id="btn-tailor-ai" class="chip-btn active" type="button">Gemini Tailor</button>
+            </div>
+          </div>
+          <input id="tailor-extra-input" type="text" class="input mb-8" placeholder="Optional focus (e.g. emphasize distributed systems & leadership)..." />
+          <textarea id="tailor-resume-output" class="textarea" rows="7" placeholder="Click Quick Tailor (offline) or Gemini Tailor (requires API key in Settings) to tailor your Master Resume for this job..."></textarea>
+          <div id="tailor-summary-box" class="tailor-notes-box hidden">
+            <div class="match-label">Tailoring Notes</div>
+            <ul id="tailor-changes-list" class="tailor-notes-list"></ul>
+            <div id="tailor-keyword-chips" class="chip-group"></div>
+          </div>
+          <div class="btn-row mt-8">
+            <button id="btn-tailor-copy" class="btn btn-secondary btn-sm" type="button">Copy</button>
+            <button id="btn-tailor-pdf" class="btn btn-soft btn-sm" type="button">Print / PDF</button>
+            <button id="btn-tailor-md" class="btn btn-secondary btn-sm" type="button">.md</button>
+            <button id="btn-tailor-use-file" class="btn btn-secondary btn-sm" type="button" title="Save tailored text resume as active attach file">Use File</button>
+          </div>
+          <p class="helper-note">Never fabricates experience or skills — review gaps before applying.</p>
+        </div>
+      </section>
+
+      <!-- TAB 2: LINKEDIN SCOUT -->
+      <section id="tab-scout" class="tab-panel">
+        <div class="card">
+          <div class="card-header-row">
+            <h3 class="section-title">LinkedIn Job Scout</h3>
+            <span class="ats-badge">Search + Queue</span>
+          </div>
+          <div class="form-grid">
+            <label class="field col-span-2">
+              <span>Role / Keywords</span>
+              <input id="scout-keywords" type="text" class="input" placeholder="e.g. Full Stack Engineer React Node" />
+            </label>
+            <label class="field">
+              <span>Location</span>
+              <input id="scout-location" type="text" class="input" placeholder="e.g. Bengaluru or Remote" />
+            </label>
+            <label class="field">
+              <span>Exclude Keywords</span>
+              <input id="scout-exclude" type="text" class="input" placeholder="e.g. Intern, Senior Staff" />
+            </label>
+            <label class="field">
+              <span>Date Posted</span>
+              <select id="scout-date" class="input">
+                <option value="r86400">Past 24 hours</option>
+                <option value="r604800">Past week</option>
+                <option value="r2592000">Past month</option>
+                <option value="">Any time</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Experience Level</span>
+              <select id="scout-exp" class="input">
+                <option value="">Any level</option>
+                <option value="2">Entry level</option>
+                <option value="3">Associate</option>
+                <option value="4">Mid-Senior</option>
+                <option value="5">Director</option>
+              </select>
+            </label>
+          </div>
+          <div class="scout-toggle-row mt-8">
+            <label class="check-pill">
+              <input id="scout-easy-apply" type="checkbox" />
+              Easy Apply Only
+            </label>
+            <label class="check-pill">
+              <input id="scout-remote" type="checkbox" />
+              Remote Only
+            </label>
+          </div>
+          <div class="btn-row mt-8">
+            <button id="btn-scout-open-search" class="btn btn-secondary btn-sm">Open LinkedIn Search</button>
+            <button id="btn-scout-scan" class="btn btn-primary btn-sm">Scout This Page</button>
+          </div>
+          <p class="helper-note">Scans visible LinkedIn job cards on the current tab, filters out excluded keywords, and ranks matches against your profile skills.</p>
+        </div>
+
+        <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr);">
+          <div class="stat-card">
+            <span id="scout-stat-queued" class="stat-value">0</span>
+            <span class="stat-label">Queued</span>
+          </div>
+          <div class="stat-card">
+            <span id="scout-stat-easy" class="stat-value">0</span>
+            <span class="stat-label">Easy Apply</span>
+          </div>
+          <div class="stat-card">
+            <span id="scout-stat-avg" class="stat-value">—</span>
+            <span class="stat-label">Avg Match</span>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-scout-open-next" class="btn btn-primary btn-sm" style="flex: 1;">Open Next Queued Job</button>
+          <button id="btn-scout-save-all" class="btn btn-soft btn-sm">Track All</button>
+          <button id="btn-scout-clear" class="btn btn-ghost-danger btn-sm">Clear</button>
+        </div>
+
+        <div id="scout-list" class="tracker-list"></div>
+      </section>
+
+      <!-- TAB 3: TRACKER -->
+      <section id="tab-tracker" class="tab-panel">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span id="stat-total" class="stat-value">0</span>
+            <span class="stat-label">Total</span>
+          </div>
+          <div class="stat-card">
+            <span id="stat-applied" class="stat-value">0</span>
+            <span class="stat-label">Applied</span>
+          </div>
+          <div class="stat-card">
+            <span id="stat-interview" class="stat-value">0</span>
+            <span class="stat-label">Interview</span>
+          </div>
+          <div class="stat-card">
+            <span id="stat-offer" class="stat-value">0</span>
+            <span class="stat-label">Offer</span>
+          </div>
+        </div>
+
+        <div class="tracker-toolbar">
+          <input id="tracker-search" type="search" class="input" placeholder="Search role or company..." />
+          <button id="btn-add-manual" class="btn btn-secondary btn-sm" title="Add job manually">+ Add</button>
+          <button id="btn-export-csv" class="btn btn-soft btn-sm" title="Export CSV">CSV</button>
+        </div>
+
+        <div id="manual-add-form" class="card hidden">
+          <h3 class="section-title">Add Application</h3>
+          <div class="form-grid mt-8">
+            <input id="manual-title" type="text" class="input" placeholder="Job Title *" />
+            <input id="manual-company" type="text" class="input" placeholder="Company *" />
+            <input id="manual-location" type="text" class="input" placeholder="Location" />
+            <select id="manual-status" class="input">
+              <option value="Saved">Saved</option>
+              <option value="Applied">Applied</option>
+              <option value="Interview">Interview</option>
+              <option value="Offer">Offer</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+            <input id="manual-url" type="url" class="input col-span-2" placeholder="Job URL (https://...)" />
+          </div>
+          <div class="btn-row mt-8">
+            <button id="btn-manual-save" class="btn btn-primary btn-sm">Add Job</button>
+            <button id="btn-manual-cancel" class="btn btn-secondary btn-sm">Cancel</button>
+          </div>
+        </div>
+
+        <div id="tracker-filters" class="filter-pills"></div>
+        <div id="tracker-list" class="tracker-list"></div>
+      </section>
+
+      <!-- TAB 3: PROFILE -->
+      <section id="tab-profile" class="tab-panel">
+        <div class="card completion-card">
+          <div class="match-header">
+            <span class="match-label">Profile Readiness</span>
+            <span id="profile-completion-pct" class="match-score">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="profile-completion-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <form id="profile-form" class="accordion-stack">
+          <details class="accordion-card" open>
+            <summary>Personal Details</summary>
+            <div class="form-grid">
+              <div class="col-span-2" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span class="helper-note" style="margin:0;">Save time — pull name, email &amp; links from your resume.</span>
+                <button id="btn-import-from-resume-top" type="button" class="btn btn-soft btn-sm">Import from Resume</button>
+              </div>
+              <label class="field">
+                <span>First Name</span>
+                <input name="firstName" type="text" class="input" placeholder="Alex" />
+              </label>
+              <label class="field">
+                <span>Last Name</span>
+                <input name="lastName" type="text" class="input" placeholder="Patel" />
+              </label>
+              <label class="field col-span-2">
+                <span>Full Name (optional override)</span>
+                <input name="fullName" type="text" class="input" placeholder="Alex Patel" />
+              </label>
+              <label class="field">
+                <span>Email</span>
+                <input name="email" type="email" class="input" placeholder="alex@example.com" />
+              </label>
+              <label class="field">
+                <span>Phone</span>
+                <input name="phone" type="tel" class="input" placeholder="+1 555 234 5678" />
+              </label>
+              <label class="field col-span-2">
+                <span>Street Address</span>
+                <input name="street" type="text" class="input" placeholder="123 Market St" />
+              </label>
+              <label class="field">
+                <span>City</span>
+                <input name="city" type="text" class="input" placeholder="San Francisco" />
+              </label>
+              <label class="field">
+                <span>State / Region</span>
+                <input name="state" type="text" class="input" placeholder="CA" />
+              </label>
+              <label class="field">
+                <span>Postal Code</span>
+                <input name="postalCode" type="text" class="input" placeholder="94105" />
+              </label>
+              <label class="field">
+                <span>Country</span>
+                <input name="country" type="text" class="input" placeholder="United States" />
+              </label>
+            </div>
+          </details>
+
+          <details class="accordion-card">
+            <summary>Links &amp; Profiles</summary>
+            <div class="form-grid">
+              <label class="field col-span-2">
+                <span>LinkedIn URL</span>
+                <input name="linkedin" type="url" class="input" placeholder="https://linkedin.com/in/yourprofile" />
+              </label>
+              <label class="field col-span-2">
+                <span>GitHub URL</span>
+                <input name="github" type="url" class="input" placeholder="https://github.com/yourusername" />
+              </label>
+              <label class="field col-span-2">
+                <span>Portfolio / Personal Website</span>
+                <input name="portfolio" type="url" class="input" placeholder="https://yourportfolio.dev" />
+              </label>
+              <label class="field col-span-2">
+                <span>Other URL</span>
+                <input name="otherUrl" type="url" class="input" placeholder="https://x.com/you" />
+              </label>
+            </div>
+          </details>
+
+          <details class="accordion-card">
+            <summary>Resume File &amp; Master Text</summary>
+            <div class="resume-box">
+              <div id="resume-status" class="resume-status">No resume uploaded yet.</div>
+              <div class="btn-row mt-8">
+                <label class="btn btn-secondary btn-sm file-btn">
+                  Upload PDF / DOCX
+                  <input id="resume-file-input" type="file" accept=".pdf,.doc,.docx,.txt" hidden />
+                </label>
+                <button id="btn-remove-resume" type="button" class="btn btn-ghost-danger btn-sm hidden">Remove</button>
+              </div>
+              <p class="helper-note">Stored strictly in your browser (max 3.5 MB). Works on standard file upload inputs.</p>
+              <label class="field mt-8">
+                <span>Master Resume Text (used by Resume Tailor)</span>
+                <textarea name="resumeText" id="profile-resume-text" class="textarea" rows="6" placeholder="# Your Name&#10;Email | Phone | LinkedIn | GitHub&#10;&#10;## Summary&#10;...&#10;&#10;## Skills&#10;TypeScript, React, Node.js, Python, AWS&#10;&#10;## Experience&#10;### Role — Company&#10;- Achievement..."></textarea>
+              </label>
+              <div class="btn-row mt-8">
+                <label class="btn btn-secondary btn-sm file-btn">
+                  Import .txt / .md
+                  <input id="resume-text-import" type="file" accept=".txt,.md,.markdown" hidden />
+                </label>
+                <button id="btn-import-from-resume" type="button" class="btn btn-primary btn-sm">Auto-Fill Profile from Resume</button>
+              </div>
+            </div>
+          </details>
+
+          <details class="accordion-card">
+            <summary>Work Experience &amp; Authorization</summary>
+            <div class="form-grid">
+              <label class="field">
+                <span>Current Title</span>
+                <input name="currentTitle" type="text" class="input" placeholder="Software Engineer" />
+              </label>
+              <label class="field">
+                <span>Current Company</span>
+                <input name="currentCompany" type="text" class="input" placeholder="Acme Corp" />
+              </label>
+              <label class="field">
+                <span>Years of Experience</span>
+                <input name="yearsExperience" type="text" class="input" placeholder="4" />
+              </label>
+              <label class="field">
+                <span>Desired Salary / CTC</span>
+                <input name="desiredSalary" type="text" class="input" placeholder="$140,000" />
+              </label>
+              <label class="field">
+                <span>Notice Period</span>
+                <input name="noticePeriod" type="text" class="input" placeholder="2 weeks" />
+              </label>
+              <label class="field">
+                <span>Earliest Start Date</span>
+                <input name="earliestStartDate" type="text" class="input" placeholder="2027-01-15" />
+              </label>
+              <label class="field">
+                <span>Authorized to Work?</span>
+                <select name="workAuthorized" class="input">
+                  <option value="">-- Leave blank --</option>
+                  <option value="Yes">Yes</option>
+                  <option value="No">No</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Need Sponsorship?</span>
+                <select name="requireSponsorship" class="input">
+                  <option value="">-- Leave blank --</option>
+                  <option value="No">No</option>
+                  <option value="Yes">Yes</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Willing to Relocate?</span>
+                <select name="willingToRelocate" class="input">
+                  <option value="">-- Leave blank --</option>
+                  <option value="Yes">Yes</option>
+                  <option value="No">No</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Work Preference</span>
+                <select name="workPreference" class="input">
+                  <option value="">-- Leave blank --</option>
+                  <option value="Remote">Remote</option>
+                  <option value="Hybrid">Hybrid</option>
+                  <option value="On-site">On-site</option>
+                </select>
+              </label>
+            </div>
+          </details>
+
+          <details class="accordion-card">
+            <summary>Education</summary>
+            <div class="form-grid">
+              <label class="field col-span-2">
+                <span>School / University</span>
+                <input name="school" type="text" class="input" placeholder="State University" />
+              </label>
+              <label class="field">
+                <span>Degree</span>
+                <input name="degree" type="text" class="input" placeholder="Bachelor of Science" />
+              </label>
+              <label class="field">
+                <span>Field of Study</span>
+                <input name="fieldOfStudy" type="text" class="input" placeholder="Computer Science" />
+              </label>
+              <label class="field">
+                <span>Graduation Year</span>
+                <input name="graduationYear" type="text" class="input" placeholder="2022" />
+              </label>
+              <label class="field">
+                <span>GPA / CGPA</span>
+                <input name="gpa" type="text" class="input" placeholder="3.8" />
+              </label>
+            </div>
+          </details>
+
+          <details class="accordion-card">
+            <summary>Skills, Summary &amp; Cover Letter</summary>
+            <div class="form-stack">
+              <label class="field">
+                <span>Skills (comma-separated)</span>
+                <input name="skills" type="text" class="input" placeholder="Python, TypeScript, React, Node.js, AWS, SQL" />
+              </label>
+              <label class="field">
+                <span>Short Bio / Summary</span>
+                <textarea name="summary" class="textarea" rows="3" placeholder="2-3 sentences highlighting your strengths and impact..."></textarea>
+              </label>
+              <label class="field">
+                <span>Default "Why do you want to work here?"</span>
+                <textarea name="whyCompany" class="textarea" rows="2" placeholder="Optional reusable answer..."></textarea>
+              </label>
+              <label class="field">
+                <span>Additional Information</span>
+                <textarea name="additionalInfo" class="textarea" rows="2" placeholder="Optional notes..."></textarea>
+              </label>
+              <label class="field">
+                <span>Cover Letter Template</span>
+                <textarea name="coverLetterTemplate" class="textarea" rows="5"></textarea>
+                <span class="helper-note">Variables: <code>{{role}}</code> <code>{{company}}</code> <code>{{topSkills}}</code> <code>{{experience}}</code> <code>{{fullName}}</code></span>
+              </label>
+            </div>
+          </details>
+
+          <details class="accordion-card">
+            <summary>Optional EEO Self-ID (Opt-in)</summary>
+            <div class="form-stack">
+              <label class="toggle-row">
+                <span>Autofill EEO / Diversity fields</span>
+                <input name="fillEeo" type="checkbox" class="toggle-input" />
+              </label>
+              <div class="form-grid">
+                <label class="field">
+                  <span>Gender</span>
+                  <input name="gender" type="text" class="input" placeholder="Decline to self-identify" />
+                </label>
+                <label class="field">
+                  <span>Race / Ethnicity</span>
+                  <input name="ethnicity" type="text" class="input" placeholder="Decline to self-identify" />
+                </label>
+                <label class="field">
+                  <span>Veteran Status</span>
+                  <input name="veteranStatus" type="text" class="input" placeholder="I am not a protected veteran" />
+                </label>
+                <label class="field">
+                  <span>Disability Status</span>
+                  <input name="disabilityStatus" type="text" class="input" placeholder="I do not wish to answer" />
+                </label>
+              </div>
+            </div>
+          </details>
+
+          <div class="sticky-save-bar">
+            <button type="submit" class="btn btn-primary btn-sm">Save Profile</button>
+            <button id="btn-export-profile" type="button" class="btn btn-secondary btn-sm">Export JSON</button>
+            <label class="btn btn-secondary btn-sm file-btn">
+              Import
+              <input id="import-profile-input" type="file" accept=".json" hidden />
+            </label>
+          </div>
+        </form>
+      </section>
+
+      <!-- TAB 4: SETTINGS -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="card">
+          <h3 class="section-title">Autofill Behavior</h3>
+          <div class="settings-list">
+            <label class="toggle-row">
+              <div>
+                <div class="toggle-title">Floating Fill Button</div>
+                <div class="toggle-desc">Show quick pill on detected job pages</div>
+              </div>
+              <input id="set-floating" type="checkbox" class="toggle-input" />
+            </label>
+            <label class="toggle-row">
+              <div>
+                <div class="toggle-title">Overwrite Existing Values</div>
+                <div class="toggle-desc">Replace fields that already have text</div>
+              </div>
+              <input id="set-overwrite" type="checkbox" class="toggle-input" />
+            </label>
+            <label class="toggle-row">
+              <div>
+                <div class="toggle-title">Highlight Filled Fields</div>
+                <div class="toggle-desc">Briefly outline autofilled inputs</div>
+              </div>
+              <input id="set-highlight" type="checkbox" class="toggle-input" />
+            </label>
+            <label class="toggle-row">
+              <div>
+                <div class="toggle-title">Auto-Attach Saved Resume</div>
+                <div class="toggle-desc">Populate resume file inputs automatically</div>
+              </div>
+              <input id="set-attach-resume" type="checkbox" class="toggle-input" />
+            </label>
+            <label class="toggle-row">
+              <div>
+                <div class="toggle-title">Auto-Advance Intermediate Steps</div>
+                <div class="toggle-desc">Click Next / Save &amp; Continue when complete (never clicks Submit or Create Account)</div>
+              </div>
+              <input id="set-auto-advance" type="checkbox" class="toggle-input" />
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">Optional AI Drafting</h3>
+          <p class="helper-note mb-8">Use your own API key (stored locally) to draft tailored cover letters &amp; screening answers.</p>
+          <div class="settings-list">
+            <label class="toggle-row">
+              <span>Enable AI Drafting</span>
+              <input id="set-ai-enabled" type="checkbox" class="toggle-input" />
+            </label>
+            <label class="field">
+              <span>Provider</span>
+              <select id="set-ai-provider" class="input">
+                <option value="gemini">Google Gemini (PDF + Text)</option>
+                <option value="openai">OpenAI (GPT)</option>
+                <option value="anthropic">Anthropic Claude (PDF + Text)</option>
+                <option value="groq">Groq (Fast Free Tier)</option>
+                <option value="openrouter">OpenRouter (100+ Models)</option>
+                <option value="ollama">Ollama (Local / Free / Offline)</option>
+                <option value="custom">Custom OpenAI-Compatible</option>
+              </select>
+            </label>
+            <label id="set-ai-baseurl-row" class="field hidden">
+              <span>Base URL</span>
+              <input id="set-ai-baseurl" type="url" class="input" placeholder="http://localhost:11434" />
+            </label>
+            <label id="set-ai-key-row" class="field">
+              <span id="set-ai-key-label">API Key</span>
+              <input id="set-ai-key" type="password" class="input" placeholder="Paste API key..." autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>Model Override (optional)</span>
+              <input id="set-ai-model" type="text" class="input" placeholder="Default: gemini-3.8-flash" />
+            </label>
+            <label class="field">
+              <span>Fallback Provider (optional — on 429/error)</span>
+              <select id="set-ai-fallback" class="input">
+                <option value="">None</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic Claude</option>
+                <option value="groq">Groq</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="ollama">Ollama (Local)</option>
+                <option value="custom">Custom OpenAI-Compatible</option>
+              </select>
+            </label>
+          </div>
+          <div class="btn-row mt-8">
+            <button id="btn-save-settings" class="btn btn-primary btn-sm">Save Settings</button>
+            <button id="btn-test-ai" class="btn btn-secondary btn-sm" type="button">Test Connection</button>
+          </div>
+          <div id="ai-test-status" class="ai-status-text hidden"></div>
+          <p id="set-ai-hint" class="helper-note">Keys are saved separately per provider strictly inside local Chrome storage.</p>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">Quick Guide</h3>
+          <ol class="tailor-notes-list" style="margin-top:6px;">
+            <li><strong>Profile:</strong> Upload your PDF/DOCX/TXT resume (or paste text) and click <em>Import from Resume</em>, then <em>Save Profile</em>.</li>
+            <li><strong>Gemini AI (optional):</strong> Toggle ON <em>Enable AI Drafting</em>, paste key from <code>aistudio.google.com</code>, click <em>Save Settings</em> → <em>Test Key</em>.</li>
+            <li><strong>Scout LinkedIn:</strong> Enter Role &amp; Location (comma-separated cities supported), click <em>Open LinkedIn Search</em>, scroll cards, then <em>Scout This Page</em>.</li>
+            <li><strong>Apply:</strong> Use <em>Autofill Form</em> or <em>Fill &amp; Next →</em> on LinkedIn Easy Apply, Workday, SuccessFactors &amp; Taleo.</li>
+            <li><strong>Create Account:</strong> On login walls, click <em>Switch to Create Account</em> → <em>Prefill Account Form</em>, copy the password to Chrome Password Manager, tick consent &amp; submit manually.</li>
+            <li><strong>Tailor Resume:</strong> In <em>Apply → Resume Tailor</em>, click <em>Quick Tailor</em> or <em>Gemini Tailor</em>, then <em>Print / PDF</em> or <em>Use File</em>.</li>
+          </ol>
+          <p class="helper-note">Reload at <code>chrome://extensions/</code> after updates. Full guide is in <code>README.md</code>.</p>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">Shortcuts</h3>
+          <ul class="shortcut-list">
+            <li><span>Autofill current form</span><kbd>Alt+Shift+F</kbd></li>
+            <li><span>Save job to tracker</span><kbd>Alt+Shift+S</kbd></li>
+          </ul>
+          <p class="helper-note mt-8">Customize shortcuts at <code>chrome://extensions/shortcuts</code>.</p>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">Known Career Portal Accounts</h3>
+          <p class="helper-note">Tracks which portals you've registered on (domain &amp; email only — never passwords).</p>
+          <div id="portal-accounts-list" class="mt-8"></div>
+        </div>
+
+        <div class="card danger-card">
+          <h3 class="section-title">Privacy &amp; Data</h3>
+          <p class="helper-note mb-8">All profile data, resumes, tracker entries, and keys stay strictly inside local Chrome storage.</p>
+          <button id="btn-clear-data" class="btn btn-ghost-danger btn-sm">Clear All Local Data</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="../shared/defaults.js"></script>
+  <script src="../shared/field-matcher.js"></script>
+  <script src="../shared/account-helper.js"></script>
+  <script src="../shared/storage.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to **ApplyPilot** are documented here.
+
+## [1.1.0] - 2026-12-27
+
+### Added
+- **Multi-Provider AI Hub**: Added **7 AI providers** (`Gemini`, `Anthropic Claude`, `OpenAI`, `Groq`, `OpenRouter`, `Ollama` local/offline, and `Custom OpenAI-Compatible`) with per-provider saved API keys, model overrides, base URLs, dynamic UI labels, and optional **Fallback Provider** auto-retry.
+- **Resume Tailor (Offline + AI)**: Added Master Resume Text storage, `.txt`/`.md` import, offline skill-reordering tailor (never fabricates skills), AI tailoring with change notes and gap chips, copy, `.md` download, **Use File**, and MV3-safe **Print / Save as PDF** preview.
+- **Resume-to-Profile Import**: Added automatic and one-click extraction of First Name, Last Name, Email, Phone, Links, Skills, Education, and Summary from `.txt`/`.md`, `.docx` (ZIP Central Directory + `DecompressionStream`), and `.pdf` (via Gemini or Claude multimodal support).
+- **Workday Account & Multi-Step Flow**: Added dedicated support for Workday (`myworkdayjobs.com`), including live Nationwide Workday selectors (`signInContent`, `signInFormo`, `#authViewTitle`, `noCaptchaWrapper [data-automation-id="click_filter"]`), apply-entry actions, consent highlighting, verify-email detection, custom `"Select One"` dropdown warnings, and Workday-safe password generation.
+- **Safe Multi-Step Auto-Advance**: Added **Fill & Next →** button and opt-in **Auto-Advance Intermediate Steps** setting with strict blocker checks (required fields, Workday dropdowns, consent boxes, CAPTCHAs, and never clicking final Submit / Create Account).
+- **SAP SuccessFactors & Oracle Taleo Support**: Added ATS detection, classic `fbclc_*` field rules, `#dataPrivacyId` consent highlighting, `login.jsf` wall detection, and Taleo `New User` registration link targeting.
+- **LinkedIn Scout & Public View Fixes**: Added signed-out public card selectors (`ul.jobs-search__results-list`, `.base-search-card`, `data-entity-urn`), slugged job ID parsing, strict single/multi-location filtering with city aliases, `"Remote"` → `f_WT=2` extraction, and `%20` URL encoding.
+- **Documentation**: Rewrote `README.md` with an 11-section step-by-step guide, added an in-extension **Quick Guide** card in Settings, added `docs/ARCHITECTURE.md`, and added `demo/sample-workday-signup.html`.
+
+### Changed
+- Updated default Google Gemini model to `gemini-3.8-flash` (with automatic migration from `gemini-2.0-flash` and `models/` prefix stripping).
+- Expanded browser unit test suite in `tests/run-tests.html` to **39 passing tests**.
+
+## [1.0.0] - 2026-12-19
+
+### Added
+- Initial Manifest V3 Chrome Extension with Profile & Resume Vault, smart autofill engine (Shadow DOM + React/Vue/Angular safe + Undo), job detection & keyword match bar, Cover Letter & Quick Answer helper, Application Tracker with CSV export, LinkedIn Easy Apply modal helper, Popup + Side Panel UI, keyboard shortcuts (`Alt+Shift+F`, `Alt+Shift+S`), and generated extension icons.
