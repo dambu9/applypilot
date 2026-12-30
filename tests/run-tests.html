@@ -425,6 +425,13 @@
         assertEq(customMissing.ready, false);
         const customReady = D.resolveAiConfig({ aiProvider: 'custom', aiBaseUrls: { custom: 'http://localhost:1234/v1' } });
         assertEq(customReady.ready, true);
+
+        // Deprecated model IDs auto-migrate to latest active defaults
+        assertEq(D.resolveAiConfig({ aiProvider: 'openai', aiModels: { openai: 'gpt-4o-mini' } }).model, 'gpt-6-luna');
+        assertEq(D.resolveAiConfig({ aiProvider: 'anthropic', aiModels: { anthropic: 'claude-3-5-sonnet-latest' } }).model, 'claude-sonnet-5-6');
+        assertEq(D.resolveAiConfig({ aiProvider: 'groq', aiModels: { groq: 'llama-3.3-70b-versatile' } }).model, 'openai/gpt-oss-120b');
+        assertEq(D.resolveAiConfig({ aiProvider: 'openrouter', aiModels: { openrouter: 'google/gemini-2.0-flash-001' } }).model, 'google/gemini-3.8-flash');
+        assertEq(D.resolveAiConfig({ aiProvider: 'ollama' }).model, 'llama3.3');
       });
 
       test('builds OpenAI-compatible chat completions URLs cleanly', () => {

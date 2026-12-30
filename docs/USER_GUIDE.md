@@ -52,12 +52,12 @@ Toggle **ON** **Enable AI Drafting**, pick your provider, enter your key (or loc
 | Provider | Default Model | Direct PDF Parsing |
 | :--- | :--- | :---: |
 | Google Gemini | `gemini-3.8-flash` | Yes |
-| Anthropic Claude | `claude-3-5-sonnet-latest` | Yes |
-| OpenAI | `gpt-4o-mini` | Text only |
-| Groq *(fast free tier)* | `llama-3.3-70b-versatile` | Text only |
-| OpenRouter *(100+ models)* | `google/gemini-2.0-flash-001` | Text only |
-| Ollama *(local / free / offline)* | `llama3.2` | Text only |
-| Custom OpenAI-Compatible | `gpt-4o-mini` | Text only |
+| Anthropic Claude | `claude-sonnet-5-6` | Yes |
+| OpenAI | `gpt-6-luna` | Text only |
+| Groq *(fast free tier)* | `openai/gpt-oss-120b` | Text only |
+| OpenRouter *(100+ models)* | `google/gemini-3.8-flash` | Text only |
+| Ollama *(local / free / offline)* | `llama3.3` | Text only |
+| Custom OpenAI-Compatible | `gpt-6-luna` | Text only |
 
 - Keys, model overrides, and base URLs are remembered **separately** per provider inside `chrome.storage.local`.
 - Choose an optional **Fallback Provider** to auto-retry if your primary hits a `429` quota or `404` error.

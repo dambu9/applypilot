@@ -68,12 +68,12 @@ ApplyPilot supports **7 AI providers** for **Resume Tailoring**, **Cover Letters
 | Provider | Default Model | Direct PDF Parsing | API Key |
 | :--- | :--- | :---: | :--- |
 | **Google Gemini** | `gemini-3.8-flash` | Yes | `aistudio.google.com` |
-| **Anthropic Claude** | `claude-3-5-sonnet-latest` | Yes | `console.anthropic.com` |
-| **OpenAI** | `gpt-4o-mini` | Text only | `platform.openai.com` |
-| **Groq** *(fast free tier)* | `llama-3.3-70b-versatile` | Text only | `console.groq.com` |
-| **OpenRouter** *(100+ models)* | `google/gemini-2.0-flash-001` | Text only | `openrouter.ai/keys` |
-| **Ollama** *(local / free / offline)* | `llama3.2` | Text only | None (`http://localhost:11434`) |
-| **Custom OpenAI-Compatible** | `gpt-4o-mini` | Text only | Optional (LM Studio, DeepSeek, Mistral, vLLM, etc.) |
+| **Anthropic Claude** | `claude-sonnet-5-6` | Yes | `console.anthropic.com` |
+| **OpenAI** | `gpt-6-luna` | Text only | `platform.openai.com` |
+| **Groq** *(fast free tier)* | `openai/gpt-oss-120b` | Text only | `console.groq.com` |
+| **OpenRouter** *(100+ models)* | `google/gemini-3.8-flash` | Text only | `openrouter.ai/keys` |
+| **Ollama** *(local / free / offline)* | `llama3.3` | Text only | None (`http://localhost:11434`) |
+| **Custom OpenAI-Compatible** | `gpt-6-luna` | Text only | Optional (LM Studio, DeepSeek, Mistral, vLLM, etc.) |
 
 1. Open **ApplyPilot → Settings → Optional AI Drafting**.
 2. Toggle **ON** **Enable AI Drafting**.

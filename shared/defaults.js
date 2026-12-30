@@ -85,7 +85,7 @@ Best regards,
       label: 'OpenAI',
       shortLabel: 'OpenAI',
       protocol: 'openai-compat',
-      defaultModel: 'gpt-4o-mini',
+      defaultModel: 'gpt-6-luna',
       requiresKey: true,
       supportsPdf: false,
       keyHint: 'Get a key at platform.openai.com',
@@ -96,7 +96,7 @@ Best regards,
       label: 'Anthropic Claude',
       shortLabel: 'Claude',
       protocol: 'anthropic',
-      defaultModel: 'claude-3-5-sonnet-latest',
+      defaultModel: 'claude-sonnet-5-6',
       requiresKey: true,
       supportsPdf: true,
       keyHint: 'Get a key at console.anthropic.com',
@@ -107,7 +107,7 @@ Best regards,
       label: 'Groq (Fast Free Tier)',
       shortLabel: 'Groq',
       protocol: 'openai-compat',
-      defaultModel: 'llama-3.3-70b-versatile',
+      defaultModel: 'openai/gpt-oss-120b',
       requiresKey: true,
       supportsPdf: false,
       keyHint: 'Get a free key at console.groq.com',
@@ -118,7 +118,7 @@ Best regards,
       label: 'OpenRouter (100+ Models)',
       shortLabel: 'OpenRouter',
       protocol: 'openai-compat',
-      defaultModel: 'google/gemini-2.0-flash-001',
+      defaultModel: 'google/gemini-3.8-flash',
       requiresKey: true,
       supportsPdf: false,
       keyHint: 'Get a key at openrouter.ai/keys',
@@ -129,7 +129,7 @@ Best regards,
       label: 'Ollama (Local / Free / Offline)',
       shortLabel: 'Ollama',
       protocol: 'ollama',
-      defaultModel: 'llama3.2',
+      defaultModel: 'llama3.3',
       requiresKey: false,
       supportsPdf: false,
       keyHint: 'Runs locally — no API key needed (ollama.com)',
@@ -140,12 +140,20 @@ Best regards,
       label: 'Custom OpenAI-Compatible',
       shortLabel: 'Custom AI',
       protocol: 'openai-compat',
-      defaultModel: 'gpt-4o-mini',
+      defaultModel: 'gpt-6-luna',
       requiresKey: false,
       supportsPdf: false,
       keyHint: 'Works with LM Studio, DeepSeek, Mistral, Together, vLLM, etc.',
       baseUrl: ''
     }
+  };
+
+  const DEPRECATED_MODEL_MIGRATIONS = {
+    gemini: ['gemini-2.0-flash', 'models/gemini-2.0-flash', 'gemini-2.5-flash', 'models/gemini-2.5-flash', 'gemini-1.5-flash'],
+    openai: ['gpt-4o-mini', 'gpt-3.5-turbo'],
+    anthropic: ['claude-3-5-sonnet-latest', 'claude-3-5-sonnet-20241022', 'claude-3-sonnet-20240229'],
+    groq: ['llama-3.3-70b-versatile', 'llama-3.1-70b-versatile', 'llama3-70b-8192'],
+    openrouter: ['google/gemini-2.0-flash-001', 'google/gemini-2.5-flash']
   };
 
   const DEFAULT_SETTINGS = {
@@ -289,13 +297,12 @@ Best regards,
         : ''
     ).trim();
 
-    if (providerId === 'gemini') {
-      if (!model || model === 'gemini-2.0-flash' || model === 'models/gemini-2.0-flash') {
-        model = meta.defaultModel;
-      }
-      model = model.replace(/^models\//, '');
-    } else if (!model) {
+    const deprecatedList = DEPRECATED_MODEL_MIGRATIONS[providerId] || [];
+    if (!model || deprecatedList.includes(model)) {
       model = meta.defaultModel;
+    }
+    if (providerId === 'gemini') {
+      model = model.replace(/^models\//, '');
     }
 
     const baseUrl = normalizeAiBaseUrl(

@@ -2,6 +2,19 @@
 
 All notable changes to **ApplyPilot** are documented here.
 
+## [1.3.1] - 2026-12-30
+
+### Changed
+- Updated all default AI provider model IDs to current active releases:
+  - OpenAI: `gpt-4o-mini` → `gpt-6-luna`
+  - Anthropic Claude: `claude-3-5-sonnet-latest` → `claude-sonnet-5-6`
+  - Groq: `llama-3.3-70b-versatile` → `openai/gpt-oss-120b`
+  - OpenRouter: `google/gemini-2.0-flash-001` → `google/gemini-3.8-flash`
+  - Ollama: `llama3.2` → `llama3.3`
+  - Custom OpenAI-Compatible: `gpt-4o-mini` → `gpt-6-luna`
+  - Google Gemini: `gemini-3.8-flash` (auto-migrates `gemini-2.0-flash` / `gemini-2.5-flash` / `gemini-1.5-flash`)
+- Added `DEPRECATED_MODEL_MIGRATIONS` in `shared/defaults.js` so previously saved deprecated model overrides automatically upgrade to the active default.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added
