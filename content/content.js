@@ -483,6 +483,199 @@
     };
   }
 
+  function absUrl(href) {
+    if (!href) return '';
+    try {
+      return new URL(href, window.location.href).href.split('#')[0];
+    } catch {
+      return String(href).split('#')[0];
+    }
+  }
+
+  function scoutWithConfig(portalName, config) {
+    const cards = Array.from(document.querySelectorAll(config.cardSelector));
+    const seen = new Set();
+    const jobs = [];
+
+    for (const card of cards) {
+      const linkEl = config.linkSelector ? card.querySelector(config.linkSelector) : card.querySelector('a[href]');
+      const rawHref = (linkEl && linkEl.getAttribute('href')) || (card.tagName === 'A' ? card.getAttribute('href') : '');
+      const url = absUrl(rawHref);
+      const jobId =
+        (config.idAttr && card.getAttribute(config.idAttr)) ||
+        (linkEl && config.idAttr && linkEl.getAttribute(config.idAttr)) ||
+        url.split('?')[0];
+
+      const key = jobId || url;
+      if (!key || seen.has(key)) continue;
+
+      const titleEl = card.querySelector(config.titleSelector);
+      const title = cleanText((titleEl && titleEl.textContent) || (linkEl && linkEl.textContent) || '', 140);
+      if (!title || title.length < 3) continue;
+
+      const companyEl = config.companySelector ? card.querySelector(config.companySelector) : null;
+      const locEl = config.locationSelector ? card.querySelector(config.locationSelector) : null;
+      const cardText = cleanText(card.innerText || card.textContent || '', 450);
+
+      seen.add(key);
+      jobs.push({
+        jobId: String(jobId || '').slice(0, 80),
+        title,
+        company: cleanText((companyEl && companyEl.textContent) || '', 100) || portalName,
+        location: cleanText((locEl && locEl.textContent) || '', 100),
+        url: url || window.location.href,
+        isEasyApply: config.easyRegex ? config.easyRegex.test(cardText) : false,
+        snippet: cardText,
+        source: portalName
+      });
+    }
+
+    return { ok: true, portal: portalName, url: window.location.href, isPublicView: false, jobs };
+  }
+
+  function scoutGenericCareerPage() {
+    const portalName = Matcher.detectAts(window.location.href);
+    const seen = new Set();
+    const jobs = [];
+    const links = Array.from(document.querySelectorAll('a[href]')).filter(isElementVisible);
+
+    for (const a of links) {
+      const href = absUrl(a.getAttribute('href'));
+      if (!href || !/^https?:\/\//i.test(href)) continue;
+      if (!/\/(job|jobs|position|opening|posting|vacancy|role)\b/i.test(href)) continue;
+      if (/\/(jobs\/search|jobs\/?\?|login|signin|saved|alert)/i.test(href)) continue;
+      const cleanHref = href.split('?')[0];
+      if (seen.has(cleanHref)) continue;
+
+      const title = cleanText(a.textContent || '', 120);
+      if (!title || title.length < 4 || title.length > 120) continue;
+      if (/^(view all|see all|apply|apply now|learn more|read more|next|previous|jobs|careers|search jobs|back)$/i.test(title)) continue;
+
+      const card = a.closest('li, article, tr, [class*="card" i], [class*="job" i], [class*="posting" i]');
+      const snippet = card ? cleanText(card.innerText || '', 300) : title;
+      const locEl = card && card.querySelector('[class*="loc" i], [data-testid*="location" i], .location');
+      const compEl = card && card.querySelector('[class*="comp" i], [class*="company" i], [data-testid*="company" i]');
+
+      seen.add(cleanHref);
+      jobs.push({
+        jobId: cleanHref,
+        title,
+        company: cleanText((compEl && compEl.textContent) || '', 90) || guessCompanyFromHost(window.location.href) || portalName,
+        location: cleanText((locEl && locEl.textContent) || '', 90),
+        url: href,
+        isEasyApply: /\b(easy apply|easily apply|1-click apply|quick apply)\b/i.test(snippet),
+        snippet,
+        source: portalName
+      });
+      if (jobs.length >= 40) break;
+    }
+
+    // Fallback: single job posting view
+    if (jobs.length === 0) {
+      const info = extractJobInfo();
+      if (info && info.isJobPage && info.title && info.title !== 'Untitled Role') {
+        jobs.push({
+          jobId: window.location.href.split('?')[0],
+          title: info.title,
+          company: info.company,
+          location: info.location,
+          url: window.location.href,
+          isEasyApply: false,
+          snippet: cleanText(info.description || '', 400),
+          source: info.ats || portalName
+        });
+      }
+    }
+
+    return { ok: true, portal: portalName, url: window.location.href, isPublicView: false, jobs };
+  }
+
+  function scoutCurrentPortalJobs() {
+    const portal = Account && Account.detectScoutPortal ? Account.detectScoutPortal(window.location.href) : null;
+    const id = portal ? portal.id : 'generic';
+
+    if (id === 'linkedin') {
+      return Object.assign({ portal: 'LinkedIn' }, scoutLinkedInJobs());
+    }
+
+    const configs = {
+      indeed: {
+        cardSelector: 'div.job_seen_beacon, td.resultContent, li:has(h2.jobTitle)',
+        linkSelector: 'h2.jobTitle a, a.jcs-JobTitle, a[data-jk]',
+        titleSelector: 'h2.jobTitle span[title], h2.jobTitle a, a.jcs-JobTitle',
+        companySelector: '[data-testid="company-name"], span.companyName',
+        locationSelector: '[data-testid="text-location"], div.companyLocation',
+        idAttr: 'data-jk',
+        easyRegex: /\b(easily apply|easy apply)\b/i
+      },
+      naukri: {
+        cardSelector: 'div.srp-jobtuple-wrapper, div.cust-job-tuple, article.jobTuple',
+        linkSelector: 'a.title, a.jobTitle',
+        titleSelector: 'a.title, a.jobTitle',
+        companySelector: 'a.comp-name, a.subTitle, .comp-name',
+        locationSelector: 'span.locWdth, li.location span, .locWdth',
+        idAttr: 'data-job-id',
+        easyRegex: /\b(quick apply|easy apply|apply on naukri)\b/i
+      },
+      glassdoor: {
+        cardSelector: 'li[data-test="jobListing"], div[class*="JobCard_jobCardContainer"], li.react-job-listing',
+        linkSelector: 'a[data-test="job-title"], a[class*="JobCard_jobTitle"], a.jobLink',
+        titleSelector: 'a[data-test="job-title"], a[class*="JobCard_jobTitle"], a.jobLink',
+        companySelector: '[class*="EmployerProfile_compactEmployerName"], span.job-search-key-l2wjgv, [data-test="emp-name"]',
+        locationSelector: '[data-test="emp-location"], div[class*="JobCard_location"]',
+        idAttr: 'data-jobid',
+        easyRegex: /\beasy apply\b/i
+      },
+      wellfound: {
+        cardSelector: '[data-test="StartupResult"], div[class*="styles_jobListing"], div[data-test="JobListing"]',
+        linkSelector: 'a[href*="/jobs/"]',
+        titleSelector: 'a[href*="/jobs/"], [data-test="job-title"]',
+        companySelector: 'h2, [data-test="startup-name"], a[href*="/company/"]',
+        locationSelector: '[class*="styles_location"], span[class*="location" i]',
+        easyRegex: /\b(apply|quick apply)\b/i
+      },
+      foundit: {
+        cardSelector: 'div.srpResultCardContainer, div.cardContainer, div.jobTuple',
+        linkSelector: 'div.jobTitle a, a[href*="/job/"]',
+        titleSelector: 'div.jobTitle, a.title',
+        companySelector: 'div.companyName, span.companyName',
+        locationSelector: 'div.details .location, div.bodyRow .details',
+        easyRegex: /\b(quick apply|easy apply)\b/i
+      },
+      instahyre: {
+        cardSelector: 'div.opportunity-block, div.employer-block, div[ng-repeat*="opportunity"]',
+        linkSelector: 'a[href*="/job-"], a.opportunity-link, a[href*="instahyre.com/job"]',
+        titleSelector: '.company-name, .job-title, h3',
+        companySelector: '.company-name, .employer-name',
+        locationSelector: '.job-locations, .locations',
+        easyRegex: /\bapply\b/i
+      },
+      dice: {
+        cardSelector: 'dhi-search-card, div[data-cy="search-card"], div.card-body',
+        linkSelector: 'a[data-cy="card-title-link"], a.card-title-link',
+        titleSelector: 'a[data-cy="card-title-link"], a.card-title-link',
+        companySelector: '[data-cy="search-result-company-name"], a.companyName',
+        locationSelector: '[data-cy="search-result-location"], span.search-result-location',
+        easyRegex: /\beasy apply\b/i
+      },
+      ziprecruiter: {
+        cardSelector: 'article.job_result, div.job_content, li[data-job-id]',
+        linkSelector: 'a.job_link, a[data-testid="job-card-title"]',
+        titleSelector: 'h2.title, a.job_link, [data-testid="job-card-title"]',
+        companySelector: '[data-testid="job-card-company"], a.company_name, .hiring_company_text',
+        locationSelector: '[data-testid="job-card-location"], a.location, .location',
+        easyRegex: /\b(1-click apply|quick apply|easy apply)\b/i
+      }
+    };
+
+    if (portal && configs[portal.id]) {
+      const res = scoutWithConfig(portal.name, configs[portal.id]);
+      if (res.jobs.length > 0) return res;
+    }
+
+    return scoutGenericCareerPage();
+  }
+
   function findCreateAccountTrigger() {
     // Workday, SAP SuccessFactors, Oracle Taleo & known ATS explicit selectors first
     const explicitSelectors = [
@@ -1516,9 +1709,9 @@
       return false;
     }
 
-    if (message.type === 'APPLYPILOT_SCOUT_LINKEDIN') {
+    if (message.type === 'APPLYPILOT_SCOUT_PORTAL' || message.type === 'APPLYPILOT_SCOUT_LINKEDIN') {
       if (window !== window.top) return false;
-      sendResponse(scoutLinkedInJobs());
+      sendResponse(scoutCurrentPortalJobs());
       return false;
     }
 

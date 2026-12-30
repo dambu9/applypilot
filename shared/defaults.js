@@ -196,7 +196,12 @@ Best regards,
     { name: 'JazzHR', hosts: ['applytojob.com'] },
     { name: 'Teamtailor', hosts: ['teamtailor.com'] },
     { name: 'Naukri', hosts: ['naukri.com'] },
-    { name: 'Glassdoor', hosts: ['glassdoor.com', 'glassdoor.co.in'] }
+    { name: 'Glassdoor', hosts: ['glassdoor.com', 'glassdoor.co.in'] },
+    { name: 'Foundit', hosts: ['foundit.in', 'monsterindia.com'] },
+    { name: 'Instahyre', hosts: ['instahyre.com'] },
+    { name: 'Dice', hosts: ['dice.com'] },
+    { name: 'ZipRecruiter', hosts: ['ziprecruiter.com'] },
+    { name: 'Monster', hosts: ['monster.com'] }
   ];
 
   const COMMON_SKILL_KEYWORDS = [
@@ -210,6 +215,7 @@ Best regards,
   ];
 
   const DEFAULT_SCOUT_PREFS = {
+    portal: 'linkedin', // 'linkedin' | 'indeed' | 'naukri' | 'glassdoor' | 'wellfound' | 'foundit' | 'instahyre' | 'dice' | 'ziprecruiter'
     keywords: '',
     location: '',
     excludeKeywords: '',
@@ -218,6 +224,18 @@ Best regards,
     datePosted: 'r604800', // Past week
     experienceLevel: '' // '' | '2' | '3' | '4' | '5'
   };
+
+  const SCOUT_PORTALS = [
+    { id: 'linkedin', name: 'LinkedIn', easyApplyLabel: 'Easy Apply' },
+    { id: 'indeed', name: 'Indeed', easyApplyLabel: 'Easily apply' },
+    { id: 'naukri', name: 'Naukri', easyApplyLabel: 'Quick Apply' },
+    { id: 'glassdoor', name: 'Glassdoor', easyApplyLabel: 'Easy Apply' },
+    { id: 'wellfound', name: 'Wellfound', easyApplyLabel: 'Quick Apply' },
+    { id: 'foundit', name: 'Foundit', easyApplyLabel: 'Quick Apply' },
+    { id: 'instahyre', name: 'Instahyre', easyApplyLabel: 'Apply' },
+    { id: 'dice', name: 'Dice', easyApplyLabel: 'Easy Apply' },
+    { id: 'ziprecruiter', name: 'ZipRecruiter', easyApplyLabel: '1-Click Apply' }
+  ];
 
   const STORAGE_KEYS = {
     PROFILE: 'applypilot_profile',
@@ -308,6 +326,7 @@ Best regards,
     DEFAULT_PROFILE,
     DEFAULT_SETTINGS,
     DEFAULT_SCOUT_PREFS,
+    SCOUT_PORTALS,
     AI_PROVIDERS,
     normalizeAiBaseUrl,
     buildChatCompletionsUrl,

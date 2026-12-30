@@ -209,6 +209,151 @@
     };
   }
 
+  function isIndiaLocation(locationStr) {
+    return /\b(india|hyderabad|bengaluru|bangalore|mumbai|pune|chennai|delhi|noida|gurgaon|gurugram|kolkata|ahmedabad|kochi|telangana|karnataka|maharashtra)\b/i.test(String(locationStr || ''));
+  }
+
+  function slugifyForUrl(value) {
+    return String(value || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  function pickFirstPhysicalLocation(prefs) {
+    const rawLoc = String((prefs && prefs.location) || '').trim();
+    if (!rawLoc) return { first: '', remoteFlag: Boolean(prefs && prefs.remoteOnly), isCityRegion: false };
+    const targets = parseLocationTargets(rawLoc);
+    const hasRemoteWord = targets.some((t) => /^remote$/i.test(t));
+    const physicalTargets = targets.filter((t) => !/^remote$/i.test(t));
+    const isCityRegion = /^[^;|/]+,\s*(india|usa|us|united states|uk|united kingdom|canada|germany|singapore|australia|telangana|karnataka|maharashtra|california|texas|new york|[a-z]{2})$/i.test(rawLoc);
+    return {
+      first: physicalTargets.length === 1 && isCityRegion ? rawLoc : (physicalTargets[0] || ''),
+      remoteFlag: Boolean((prefs && prefs.remoteOnly) || hasRemoteWord),
+      isCityRegion
+    };
+  }
+
+  function mapDateToDays(datePosted) {
+    if (datePosted === 'r86400') return 1;
+    if (datePosted === 'r604800') return 7;
+    if (datePosted === 'r2592000') return 30;
+    return 0;
+  }
+
+  function buildPortalSearchUrl(portalId, prefs) {
+    const p = prefs || {};
+    const id = String(portalId || p.portal || 'linkedin').toLowerCase();
+    const keywords = String(p.keywords || '').trim();
+    const loc = pickFirstPhysicalLocation(p);
+    const days = mapDateToDays(p.datePosted);
+    const enc = encodeURIComponent;
+
+    if (id === 'linkedin') {
+      return buildLinkedInSearchUrl(p);
+    }
+
+    if (id === 'indeed') {
+      const host = isIndiaLocation(loc.first) ? 'in.indeed.com' : 'www.indeed.com';
+      const q = [];
+      if (keywords) q.push('q=' + enc(keywords));
+      if (loc.remoteFlag && !loc.first) q.push('l=' + enc('Remote'));
+      else if (loc.first) q.push('l=' + enc(loc.first));
+      if (loc.remoteFlag) q.push('sc=0kf%3Aattr(DSQF7)%3B'); // Indeed Remote attribute
+      if (days) q.push('fromage=' + days);
+      if (p.easyApplyOnly) q.push('iafilter=1');
+      return `https://${host}/jobs?` + q.join('&');
+    }
+
+    if (id === 'naukri') {
+      const kwSlug = slugifyForUrl(keywords) || 'software-engineer';
+      const locSlug = slugifyForUrl(loc.first.split(',')[0]);
+      const base = locSlug
+        ? `https://www.naukri.com/${kwSlug}-jobs-in-${locSlug}`
+        : `https://www.naukri.com/${kwSlug}-jobs`;
+      const q = [];
+      if (keywords) q.push('k=' + enc(keywords));
+      if (loc.first) q.push('l=' + enc(loc.first.split(',')[0]));
+      if (days) q.push('jobAge=' + days);
+      if (loc.remoteFlag) q.push('wfhType=2');
+      return q.length ? `${base}?${q.join('&')}` : base;
+    }
+
+    if (id === 'glassdoor') {
+      const host = isIndiaLocation(loc.first) ? 'www.glassdoor.co.in' : 'www.glassdoor.com';
+      const q = [];
+      if (keywords) q.push('sc.keyword=' + enc(keywords));
+      if (loc.first) q.push('locKeyword=' + enc(loc.first));
+      if (days) q.push('fromAge=' + days);
+      if (loc.remoteFlag) q.push('remoteWorkType=1');
+      if (p.easyApplyOnly) q.push('applicationType=1');
+      return `https://${host}/Job/jobs.htm?` + q.join('&');
+    }
+
+    if (id === 'wellfound') {
+      const kwSlug = slugifyForUrl(keywords);
+      if (kwSlug) {
+        const locSlug = slugifyForUrl(loc.first.split(',')[0]);
+        if (locSlug) return `https://wellfound.com/role/l/${kwSlug}/${locSlug}`;
+        return `https://wellfound.com/role/r/${kwSlug}`;
+      }
+      return 'https://wellfound.com/jobs';
+    }
+
+    if (id === 'foundit') {
+      const q = [];
+      if (keywords) q.push('query=' + enc(keywords));
+      if (loc.first) q.push('locations=' + enc(loc.first.split(',')[0]));
+      if (days) q.push('posted=' + days);
+      return 'https://www.foundit.in/srp/results?' + q.join('&');
+    }
+
+    if (id === 'instahyre') {
+      const q = [];
+      if (keywords) q.push('skills=' + enc(keywords));
+      if (loc.first) q.push('location=' + enc(loc.first.split(',')[0]));
+      return 'https://www.instahyre.com/search-jobs/?' + q.join('&');
+    }
+
+    if (id === 'dice') {
+      const q = [];
+      if (keywords) q.push('q=' + enc(keywords));
+      if (loc.first) q.push('location=' + enc(loc.first));
+      if (loc.remoteFlag) q.push('filters.isRemote=true');
+      if (p.easyApplyOnly) q.push('filters.easyApply=true');
+      if (days === 1) q.push('filters.postedDate=ONE');
+      else if (days === 7) q.push('filters.postedDate=SEVEN');
+      else if (days === 30) q.push('filters.postedDate=THIRTY');
+      return 'https://www.dice.com/jobs?' + q.join('&');
+    }
+
+    if (id === 'ziprecruiter') {
+      const q = [];
+      if (keywords) q.push('search=' + enc(keywords));
+      if (loc.remoteFlag && !loc.first) q.push('location=Remote');
+      else if (loc.first) q.push('location=' + enc(loc.first));
+      if (days) q.push('days=' + days);
+      if (loc.remoteFlag) q.push('refine_by_location_type=only_remote');
+      return 'https://www.ziprecruiter.com/jobs-search?' + q.join('&');
+    }
+
+    return buildLinkedInSearchUrl(p);
+  }
+
+  function detectScoutPortal(url) {
+    const str = String(url || '').toLowerCase();
+    if (/^https?:\/\/([a-z0-9-]+\.)?linkedin\.com\/jobs\b/.test(str)) return { id: 'linkedin', name: 'LinkedIn' };
+    if (/^https?:\/\/([a-z0-9-]+\.)?indeed\.com\b/.test(str)) return { id: 'indeed', name: 'Indeed' };
+    if (/^https?:\/\/([a-z0-9-]+\.)?naukri\.com\b/.test(str)) return { id: 'naukri', name: 'Naukri' };
+    if (/^https?:\/\/([a-z0-9-]+\.)?glassdoor\.(com|co\.in)\b/.test(str)) return { id: 'glassdoor', name: 'Glassdoor' };
+    if (/^https?:\/\/([a-z0-9-]+\.)?wellfound\.com\b/.test(str)) return { id: 'wellfound', name: 'Wellfound' };
+    if (/^https?:\/\/([a-z0-9-]+\.)?(foundit\.in|monsterindia\.com)\b/.test(str)) return { id: 'foundit', name: 'Foundit' };
+    if (/^https?:\/\/([a-z0-9-]+\.)?instahyre\.com\b/.test(str)) return { id: 'instahyre', name: 'Instahyre' };
+    if (/^https?:\/\/([a-z0-9-]+\.)?dice\.com\b/.test(str)) return { id: 'dice', name: 'Dice' };
+    if (/^https?:\/\/([a-z0-9-]+\.)?ziprecruiter\.com\b/.test(str)) return { id: 'ziprecruiter', name: 'ZipRecruiter' };
+    return null;
+  }
+
   function isLinkedInJobsUrl(url) {
     return /^https?:\/\/([a-z0-9-]+\.)?linkedin\.com\/jobs\b/i.test(String(url || ''));
   }
@@ -298,6 +443,8 @@
     parseLocationTargets,
     matchesLocationFilter,
     buildLinkedInSearchUrl,
+    buildPortalSearchUrl,
+    detectScoutPortal,
     scoreScoutedJob,
     isLinkedInJobsUrl,
     isWorkdayUrl,

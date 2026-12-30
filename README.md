@@ -86,25 +86,23 @@ ApplyPilot supports **7 AI providers** for **Resume Tailoring**, **Cover Letters
 
 ---
 
-## 4. Step 3 — Scout Jobs on LinkedIn (`Scout` tab)
+## 4. Step 3 — Scout Jobs Across 9+ Portals (`Scout` tab)
 
 1. Open **ApplyPilot → Scout**.
-2. Enter your search criteria:
+2. Pick a **Job Portal** (**LinkedIn**, **Indeed US/India**, **Naukri**, **Glassdoor US/India**, **Wellfound**, **Foundit**, **Instahyre**, **Dice**, or **ZipRecruiter**).
+3. Enter your search criteria:
    - **Role / Keywords:** e.g., `Principal Engineer Java`
    - **Location:**
      - Single city: `Hyderabad` or `Hyderabad, India`
-     - Multiple cities (comma/pipe/`or` separated): `Hyderabad, Bengaluru` — ApplyPilot sends the first city to LinkedIn (because LinkedIn's URL param only accepts one city reliably) and filters across **all listed cities** client-side (with aliases like `Bangalore` ↔ `Bengaluru`, `SF` ↔ `San Francisco`, `NYC` ↔ `New York`).
-     - Include `Remote` (or check **Remote Only**) to activate LinkedIn's Remote filter (`f_WT=2`).
+     - Multiple cities (comma/pipe/`or` separated): `Hyderabad, Bengaluru` — sends the first city to the portal search URL and filters across **all listed cities** client-side (with aliases like `Bangalore` ↔ `Bengaluru`, `SF` ↔ `San Francisco`, `NYC` ↔ `New York`).
+     - Include `Remote` (or check **Remote Only**) to activate each portal's remote filter.
    - **Exclude Keywords:** comma-separated terms to skip (e.g., `Intern, Sales, Junior`).
-   - **Date Posted** & **Experience Level**.
-   - **Easy Apply Only:** Turn ON if you only want Easy Apply roles, or leave OFF to scout both **Easy Apply** and **External ATS** (Workday/SuccessFactors/Taleo/Greenhouse/Lever) postings.
-3. Click **Open LinkedIn Search** to launch the filtered LinkedIn Jobs page.
-4. Scroll the job list so cards load, then click **Scout This Page**:
-   - Works on **both** signed-in LinkedIn Jobs cards and signed-out public Jobs cards (`in.linkedin.com` / `www.linkedin.com`).
+   - **Date Posted**, **Experience Level**, and **Easy / Quick Apply Only**.
+4. Click **Open `<Portal>`** (or **Top 3** to launch LinkedIn + Indeed + Naukri/Glassdoor searches together).
+5. Scroll the job list so cards load, then click **Scout This Page**:
+   - Works on all 9 job portals (including signed-in & public LinkedIn views) **plus any generic company career site**!
    - Shows a toast breakdown of how many jobs matched vs. were filtered by **wrong location**, **non-remote**, or **excluded keyword**.
-5. Work through your **Guided Apply Queue** (sorted by match `%`):
-   - **Open Next Queued Job** opens the highest-scoring unvisited job.
-   - **Track** / **Track All** saves jobs to the **Track** tab.
+6. Filter your queue by portal pill, click **Open Next Queued Job**, or click **Track** / **Track All** (preserving the exact portal source name).
 
 ---
 

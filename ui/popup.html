@@ -219,21 +219,35 @@
         </div>
       </section>
 
-      <!-- TAB 2: LINKEDIN SCOUT -->
+      <!-- TAB 2: MULTI-PORTAL JOB SCOUT -->
       <section id="tab-scout" class="tab-panel">
         <div class="card">
           <div class="card-header-row">
-            <h3 class="section-title">LinkedIn Job Scout</h3>
-            <span class="ats-badge">Search + Queue</span>
+            <h3 class="section-title">Multi-Portal Job Scout</h3>
+            <span class="ats-badge">9 Portals + Any Site</span>
           </div>
           <div class="form-grid">
+            <label class="field col-span-2">
+              <span>Job Portal</span>
+              <select id="scout-portal" class="input">
+                <option value="linkedin">LinkedIn</option>
+                <option value="indeed">Indeed (US / India)</option>
+                <option value="naukri">Naukri</option>
+                <option value="glassdoor">Glassdoor</option>
+                <option value="wellfound">Wellfound (Startups)</option>
+                <option value="foundit">Foundit (Monster India)</option>
+                <option value="instahyre">Instahyre</option>
+                <option value="dice">Dice (Tech)</option>
+                <option value="ziprecruiter">ZipRecruiter</option>
+              </select>
+            </label>
             <label class="field col-span-2">
               <span>Role / Keywords</span>
               <input id="scout-keywords" type="text" class="input" placeholder="e.g. Full Stack Engineer React Node" />
             </label>
             <label class="field">
               <span>Location</span>
-              <input id="scout-location" type="text" class="input" placeholder="e.g. Bengaluru or Remote" />
+              <input id="scout-location" type="text" class="input" placeholder="e.g. Hyderabad, Bengaluru" />
             </label>
             <label class="field">
               <span>Exclude Keywords</span>
@@ -262,7 +276,7 @@
           <div class="scout-toggle-row mt-8">
             <label class="check-pill">
               <input id="scout-easy-apply" type="checkbox" />
-              Easy Apply Only
+              Easy / Quick Apply Only
             </label>
             <label class="check-pill">
               <input id="scout-remote" type="checkbox" />
@@ -270,11 +284,14 @@
             </label>
           </div>
           <div class="btn-row mt-8">
-            <button id="btn-scout-open-search" class="btn btn-secondary btn-sm">Open LinkedIn Search</button>
+            <button id="btn-scout-open-search" class="btn btn-secondary btn-sm">Open Search</button>
+            <button id="btn-scout-open-multi" class="btn btn-soft btn-sm" title="Open LinkedIn, Indeed, and Naukri searches together">Top 3</button>
             <button id="btn-scout-scan" class="btn btn-primary btn-sm">Scout This Page</button>
           </div>
-          <p class="helper-note">Scans visible LinkedIn job cards on the current tab, filters out excluded keywords, and ranks matches against your profile skills.</p>
+          <p class="helper-note">Scans visible job cards on LinkedIn, Indeed, Naukri, Glassdoor, Wellfound, Foundit, Instahyre, Dice, ZipRecruiter, or any career site.</p>
         </div>
+
+        <div id="scout-source-filters" class="filter-pills"></div>
 
         <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr);">
           <div class="stat-card">

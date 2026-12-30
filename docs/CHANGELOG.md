@@ -2,6 +2,13 @@
 
 All notable changes to **ApplyPilot** are documented here.
 
+## [1.3.0] - 2026-12-30
+
+### Added
+- **Multi-Portal Job Scout (9 Portals + Any Career Site)**: Expanded scouting beyond LinkedIn to support **Indeed (US/India)**, **Naukri**, **Glassdoor (US/India)**, **Wellfound**, **Foundit**, **Instahyre**, **Dice**, and **ZipRecruiter**, plus a generic career-site link fallback.
+- **Portal Search Hub**: Added a **Job Portal** selector, dynamic **Open `<Portal>`** button, **Top 3** multi-tab launcher (LinkedIn + Indeed + Naukri for India locations, or LinkedIn + Indeed + Glassdoor otherwise), and portal source filter pills in the Scout Queue.
+- **Exact Source Attribution**: Scout queue cards display the portal source and save the real portal name into the Application Tracker.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

@@ -21,6 +21,7 @@
     currentJob: null,
     trackerFilter: 'All',
     trackerSearch: '',
+    scoutSourceFilter: 'All',
     letterMode: 'template',
     toastTimer: null
   };
@@ -516,6 +517,7 @@
 
   function renderScoutPrefsForm() {
     const p = state.scoutPrefs;
+    $('scout-portal').value = p.portal || 'linkedin';
     $('scout-keywords').value = p.keywords || '';
     $('scout-location').value = p.location || '';
     $('scout-exclude').value = p.excludeKeywords || '';
@@ -523,10 +525,20 @@
     $('scout-exp').value = p.experienceLevel || '';
     $('scout-easy-apply').checked = Boolean(p.easyApplyOnly);
     $('scout-remote').checked = Boolean(p.remoteOnly);
+    updateScoutSearchButtonLabel();
+  }
+
+  function updateScoutSearchButtonLabel() {
+    const sel = $('scout-portal');
+    const btn = $('btn-scout-open-search');
+    if (!sel || !btn) return;
+    const portalMeta = (Defaults.SCOUT_PORTALS || []).find((p) => p.id === sel.value);
+    btn.textContent = portalMeta ? `Open ${portalMeta.name}` : 'Open Search';
   }
 
   async function collectAndSaveScoutPrefs() {
     const next = {
+      portal: $('scout-portal').value || 'linkedin',
       keywords: $('scout-keywords').value.trim(),
       location: $('scout-location').value.trim(),
       excludeKeywords: $('scout-exclude').value.trim(),
@@ -541,7 +553,36 @@
 
   function renderScout() {
     updateScoutBadge();
-    const queue = state.scoutQueue.slice().sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
+    const allQueue = state.scoutQueue.slice().sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
+
+    // Render portal filter pills dynamically when jobs come from multiple sources
+    const filterEl = $('scout-source-filters');
+    if (filterEl) {
+      filterEl.innerHTML = '';
+      const sources = Array.from(new Set(allQueue.map((j) => j.source || 'LinkedIn')));
+      if (sources.length > 1) {
+        ['All', ...sources].forEach((src) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chip-btn' + (state.scoutSourceFilter === src ? ' active' : '');
+          const cnt = src === 'All' ? allQueue.length : allQueue.filter((j) => (j.source || 'LinkedIn') === src).length;
+          btn.textContent = `${src} (${cnt})`;
+          btn.addEventListener('click', () => {
+            state.scoutSourceFilter = src;
+            renderScout();
+          });
+          filterEl.appendChild(btn);
+        });
+      } else {
+        state.scoutSourceFilter = 'All';
+      }
+    }
+
+    const queue =
+      state.scoutSourceFilter === 'All'
+        ? allQueue
+        : allQueue.filter((j) => (j.source || 'LinkedIn') === state.scoutSourceFilter);
+
     const queuedCount = queue.filter((j) => j.status === 'Queued').length;
     const easyCount = queue.filter((j) => j.isEasyApply).length;
     const scored = queue.filter((j) => typeof j.matchScore === 'number');
@@ -557,7 +598,7 @@
     if (queue.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
-      empty.textContent = 'No scouted jobs yet. Click "Open LinkedIn Search", browse results, then hit "Scout This Page".';
+      empty.textContent = 'No scouted jobs yet. Pick a portal, click "Open Search" (or "Top 3"), browse results, then hit "Scout This Page".';
       listEl.appendChild(empty);
       return;
     }
@@ -575,7 +616,7 @@
       titleEl.textContent = job.title || 'Untitled Role';
       const companyEl = document.createElement('div');
       companyEl.className = 'tracker-item-company';
-      companyEl.textContent = [job.company, job.location].filter(Boolean).join(' • ');
+      companyEl.textContent = [job.company, job.location, job.source || 'LinkedIn'].filter(Boolean).join(' • ');
       titleWrap.appendChild(titleEl);
       titleWrap.appendChild(companyEl);
 
@@ -635,7 +676,7 @@
           title: job.title,
           company: job.company,
           location: job.location,
-          ats: 'LinkedIn',
+          ats: job.source || Matcher.detectAts(job.url),
           url: job.url,
           status: 'Saved'
         });
@@ -709,8 +750,8 @@
   async function handleScoutCurrentPage() {
     const prefs = await collectAndSaveScoutPrefs();
     const tab = state.currentTab || (await getActiveTab());
-    if (!tab || !Account.isLinkedInJobsUrl(tab.url)) {
-      showToast('Open a LinkedIn Jobs page first.', 'error');
+    if (!tab || isRestrictedUrl(tab.url)) {
+      showToast('Open a job board or career site tab first.', 'error');
       return;
     }
 
@@ -721,9 +762,9 @@
     }
 
     try {
-      const resp = await chrome.tabs.sendMessage(tab.id, { type: 'APPLYPILOT_SCOUT_LINKEDIN' });
+      const resp = await chrome.tabs.sendMessage(tab.id, { type: 'APPLYPILOT_SCOUT_PORTAL' });
       if (!resp || !resp.ok) {
-        showToast((resp && resp.error) || 'Could not scout LinkedIn jobs.', 'error');
+        showToast((resp && resp.error) || 'Could not scout jobs on this page.', 'error');
         return;
       }
 
@@ -733,6 +774,7 @@
         return;
       }
 
+      const portalLabel = resp.portal || 'Portal';
       const isPublicView = Boolean(resp.isPublicView);
       const hasAnyEasyBadge = rawJobs.some((j) => j.isEasyApply);
       const filtered = [];
@@ -766,9 +808,9 @@
       if (keywordFiltered) details.push(`${keywordFiltered} excluded keyword`);
       const detailStr = details.length ? ` — ${details.join(', ')}` : '';
       const note = isPublicView && prefs.easyApplyOnly && !hasAnyEasyBadge ? ' (public view: sign in to see Easy Apply badges)' : '';
-      showToast(`Scouted ${filtered.length} match${filtered.length === 1 ? '' : 'es'} (${saved.addedCount} new, ${excludedCount} filtered${detailStr})${note}.`, 'success');
+      showToast(`[${portalLabel}] Scouted ${filtered.length} match${filtered.length === 1 ? '' : 'es'} (${saved.addedCount} new, ${excludedCount} filtered${detailStr})${note}.`, 'success');
     } catch {
-      showToast('Reload the LinkedIn tab and try scouting again.', 'error');
+      showToast('Reload this job portal tab and try scouting again.', 'error');
     }
   }
 
@@ -1562,10 +1604,24 @@
     });
 
     // Scout tab actions
+    $('scout-portal').addEventListener('change', () => {
+      updateScoutSearchButtonLabel();
+      collectAndSaveScoutPrefs();
+    });
     $('btn-scout-open-search').addEventListener('click', async () => {
       const prefs = await collectAndSaveScoutPrefs();
-      const url = Account.buildLinkedInSearchUrl(prefs);
+      const url = Account.buildPortalSearchUrl(prefs.portal || 'linkedin', prefs);
       chrome.tabs.create({ url });
+    });
+    $('btn-scout-open-multi').addEventListener('click', async () => {
+      const prefs = await collectAndSaveScoutPrefs();
+      const locLower = String(prefs.location || '').toLowerCase();
+      const isIndia = /\b(india|hyderabad|bengaluru|bangalore|mumbai|pune|chennai|delhi|noida|gurgaon|gurugram)\b/.test(locLower);
+      const topPortals = isIndia ? ['linkedin', 'indeed', 'naukri'] : ['linkedin', 'indeed', 'glassdoor'];
+      topPortals.forEach((pid) => {
+        chrome.tabs.create({ url: Account.buildPortalSearchUrl(pid, prefs) });
+      });
+      showToast(`Opened ${topPortals.join(', ')} searches!`, 'success');
     });
     $('btn-scout-scan').addEventListener('click', handleScoutCurrentPage);
     $('btn-scout-open-next').addEventListener('click', async () => {
@@ -1579,7 +1635,7 @@
       if (next.url) chrome.tabs.create({ url: next.url });
       state.scoutQueue = await Storage.updateScoutJob(next.id, { status: 'Opened' });
       renderScout();
-      showToast(`Opened: ${next.title}`, 'success');
+      showToast(`Opened (${next.source || 'Portal'}): ${next.title}`, 'success');
     });
     $('btn-scout-save-all').addEventListener('click', async () => {
       if (!state.scoutQueue.length) return showToast('Scout queue is empty.', 'error');
@@ -1588,7 +1644,7 @@
           title: job.title,
           company: job.company,
           location: job.location,
-          ats: 'LinkedIn',
+          ats: job.source || Matcher.detectAts(job.url),
           url: job.url,
           status: 'Saved'
         });

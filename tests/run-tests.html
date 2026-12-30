@@ -433,6 +433,34 @@
         assertEq(D.buildChatCompletionsUrl('https://example.com/v1/chat/completions'), 'https://example.com/v1/chat/completions');
       });
 
+      // 13. Multi-portal job scouting tests
+      test('builds search URLs for all 9 supported job portals', () => {
+        const prefsIn = { keywords: 'Java Engineer', location: 'Hyderabad', datePosted: 'r604800', remoteOnly: true, easyApplyOnly: true };
+        const prefsUs = { keywords: 'React Engineer', location: 'Austin, TX', datePosted: 'r86400', remoteOnly: true };
+        assertTrue(A.buildPortalSearchUrl('linkedin', prefsIn).includes('linkedin.com/jobs/search/'));
+        assertTrue(A.buildPortalSearchUrl('indeed', prefsIn).startsWith('https://in.indeed.com/jobs?'));
+        assertTrue(A.buildPortalSearchUrl('indeed', prefsUs).startsWith('https://www.indeed.com/jobs?'));
+        assertTrue(A.buildPortalSearchUrl('naukri', prefsIn).includes('naukri.com/java-engineer-jobs-in-hyderabad'));
+        assertTrue(A.buildPortalSearchUrl('glassdoor', prefsIn).startsWith('https://www.glassdoor.co.in/Job/jobs.htm?'));
+        assertTrue(A.buildPortalSearchUrl('wellfound', prefsIn).includes('wellfound.com/role/l/java-engineer/hyderabad'));
+        assertTrue(A.buildPortalSearchUrl('foundit', prefsIn).startsWith('https://www.foundit.in/srp/results?'));
+        assertTrue(A.buildPortalSearchUrl('instahyre', prefsIn).startsWith('https://www.instahyre.com/search-jobs/?'));
+        assertTrue(A.buildPortalSearchUrl('dice', prefsUs).startsWith('https://www.dice.com/jobs?'));
+        assertTrue(A.buildPortalSearchUrl('ziprecruiter', prefsUs).startsWith('https://www.ziprecruiter.com/jobs-search?'));
+      });
+
+      test('detects scout portal from URL across all job boards', () => {
+        assertEq(A.detectScoutPortal('https://in.indeed.com/jobs?q=java').id, 'indeed');
+        assertEq(A.detectScoutPortal('https://www.naukri.com/java-jobs-in-hyderabad').id, 'naukri');
+        assertEq(A.detectScoutPortal('https://www.glassdoor.co.in/Job/jobs.htm').id, 'glassdoor');
+        assertEq(A.detectScoutPortal('https://wellfound.com/jobs').id, 'wellfound');
+        assertEq(A.detectScoutPortal('https://www.foundit.in/srp/results?query=java').id, 'foundit');
+        assertEq(A.detectScoutPortal('https://www.instahyre.com/search-jobs/').id, 'instahyre');
+        assertEq(A.detectScoutPortal('https://www.dice.com/jobs?q=react').id, 'dice');
+        assertEq(A.detectScoutPortal('https://www.ziprecruiter.com/jobs-search?search=java').id, 'ziprecruiter');
+        assertEq(A.detectScoutPortal('https://careers.acme.com/openings'), null);
+      });
+
       // Summary
       results.push('---');
       results.push(`SUMMARY: ${passed} passed, ${failed} failed`);

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ApplyPilot - Job Application Copilot",
-  "version": "1.2.0",
-  "description": "Autofill job applications on LinkedIn, Workday & major ATS portals. Includes scouting, resume tailoring, tracker & signup helper.",
+  "version": "1.3.0",
+  "description": "Autofill & scout jobs on LinkedIn, Indeed, Naukri, Glassdoor, Workday & major ATS portals. Resume tailor, tracker & signup helper.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -39,6 +39,12 @@
     "https://*.naukri.com/*",
     "https://*.glassdoor.com/*",
     "https://*.glassdoor.co.in/*",
+    "https://*.foundit.in/*",
+    "https://*.monsterindia.com/*",
+    "https://*.instahyre.com/*",
+    "https://*.dice.com/*",
+    "https://*.ziprecruiter.com/*",
+    "https://*.monster.com/*",
     "https://generativelanguage.googleapis.com/*",
     "https://api.openai.com/*",
     "https://api.anthropic.com/*",
@@ -101,7 +107,13 @@
         "https://*.teamtailor.com/*",
         "https://*.naukri.com/*",
         "https://*.glassdoor.com/*",
-        "https://*.glassdoor.co.in/*"
+        "https://*.glassdoor.co.in/*",
+        "https://*.foundit.in/*",
+        "https://*.monsterindia.com/*",
+        "https://*.instahyre.com/*",
+        "https://*.dice.com/*",
+        "https://*.ziprecruiter.com/*",
+        "https://*.monster.com/*"
       ],
       "js": [
         "shared/defaults.js",
