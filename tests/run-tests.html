@@ -333,15 +333,15 @@
       // 9. Resume-to-profile parser tests
       test('parses firstName, lastName, email, phone, links, skills from resume text', () => {
         const res = M.parseResumeTextToProfile(
-          'RESUME\nYASHWANTH REDDY\nyashwanth@example.com | +91 98765 43210\nlinkedin.com/in/yashwanth-r | github.com/yashwanth | https://yashwanth.dev\n\n## Skills\nPython, TypeScript, React, AWS\n\n## Education\nB.Tech Computer Science, CGPA: 8.9'
+          'RESUME\nALEX PATEL\nalex@example.com | +91 98765 43210\nlinkedin.com/in/alex-patel | github.com/alexpatel | https://alexpatel.dev\n\n## Skills\nPython, TypeScript, React, AWS\n\n## Education\nB.Tech Computer Science, CGPA: 8.9'
         );
-        assertEq(res.firstName, 'Yashwanth');
-        assertEq(res.lastName, 'Reddy');
-        assertEq(res.fullName, 'Yashwanth Reddy');
-        assertEq(res.email, 'yashwanth@example.com');
-        assertEq(res.linkedin, 'https://linkedin.com/in/yashwanth-r');
-        assertEq(res.github, 'https://github.com/yashwanth');
-        assertEq(res.portfolio, 'https://yashwanth.dev');
+        assertEq(res.firstName, 'Alex');
+        assertEq(res.lastName, 'Patel');
+        assertEq(res.fullName, 'Alex Patel');
+        assertEq(res.email, 'alex@example.com');
+        assertEq(res.linkedin, 'https://linkedin.com/in/alex-patel');
+        assertEq(res.github, 'https://github.com/alexpatel');
+        assertEq(res.portfolio, 'https://alexpatel.dev');
         assertEq(res.degree, 'Bachelor of Science');
         assertEq(res.gpa, '8.9');
         assertTrue(res.skills.toLowerCase().includes('typescript'));

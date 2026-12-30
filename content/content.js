@@ -1442,9 +1442,17 @@
         return;
       }
       pill.style.opacity = '0.75';
-      chrome.runtime.sendMessage({ type: 'APPLYPILOT_FLOATING_AUTOFILL' }, () => {
+      try {
+        chrome.runtime.sendMessage({ type: 'APPLYPILOT_FLOATING_AUTOFILL' }, () => {
+          pill.style.opacity = '1';
+          if (chrome.runtime && chrome.runtime.lastError) {
+            showToast('Reload this tab to reconnect ApplyPilot.', 'warning');
+          }
+        });
+      } catch {
         pill.style.opacity = '1';
-      });
+        showToast('Reload this tab to reconnect ApplyPilot.', 'warning');
+      }
     });
 
     document.documentElement.appendChild(pill);

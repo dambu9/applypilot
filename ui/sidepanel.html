@@ -61,6 +61,23 @@
           </div>
         </div>
 
+        <div id="onboarding-card" class="card account-card hidden">
+          <div class="card-header-row">
+            <h3 class="section-title">Welcome to ApplyPilot</h3>
+            <span class="ats-badge">Quick Setup</span>
+          </div>
+          <ol class="tailor-notes-list" style="margin-top:4px;">
+            <li>Upload your resume in <strong>Profile</strong> to import your name, email, links &amp; skills.</li>
+            <li><em>(Optional)</em> Pick an AI provider in <strong>Settings</strong> for PDF import &amp; resume tailoring.</li>
+            <li>Open any job page and click <strong>Autofill Form</strong> (or <code>Alt+Shift+F</code>).</li>
+          </ol>
+          <div class="btn-row mt-8">
+            <button id="btn-onboard-profile" class="btn btn-primary btn-sm" type="button">Set Up Profile</button>
+            <button id="btn-onboard-settings" class="btn btn-secondary btn-sm" type="button">AI Settings</button>
+            <button id="btn-onboard-scout" class="btn btn-soft btn-sm" type="button">Scout LinkedIn</button>
+          </div>
+        </div>
+
         <div id="profile-incomplete-banner" class="alert-banner hidden">
           <span>Add your name, email &amp; links in <strong>Profile</strong> to unlock instant autofill.</span>
           <button id="btn-go-profile" class="link-btn">Setup</button>
@@ -713,6 +730,13 @@
         <div class="card danger-card">
           <h3 class="section-title">Privacy &amp; Data</h3>
           <p class="helper-note mb-8">All profile data, resumes, tracker entries, and keys stay strictly inside local Chrome storage.</p>
+          <div class="match-header">
+            <span class="match-label">Local Storage Used</span>
+            <span id="storage-usage-text" class="match-score">—</span>
+          </div>
+          <div class="progress-track mb-8">
+            <div id="storage-usage-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
           <button id="btn-clear-data" class="btn btn-ghost-danger btn-sm">Clear All Local Data</button>
         </div>
       </section>

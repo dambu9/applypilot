@@ -2,6 +2,23 @@
 
 All notable changes to **ApplyPilot** are documented here.
 
+## [1.2.0] - 2026-12-30
+
+### Added
+- **Chrome Web Store Readiness**:
+  - Added `PRIVACY_POLICY.md`, MIT `LICENSE`, `docs/STORE_LISTING.md`, and `scripts/package.ps1` (outputs clean Store zip to `dist/applypilot-v1.2.0.zip`).
+  - Added **1280×800** Store screenshots and **440×280** small promo tile (24-bit RGB, no alpha) under `docs/store-assets/`.
+  - Added `docs/USER_GUIDE.md` with embedded screenshots of every tab and workflow.
+- **UX Polish**:
+  - Added a 3-step **First-Run Onboarding Card** on the **Apply** tab when the profile is empty.
+  - Added a **Local Storage Usage Meter** (`getBytesInUse` vs. 10 MB quota) inside **Settings → Privacy & Data**.
+  - Added graceful handling for `"Extension context invalidated"` after extension reloads with a clear reload-tab toast.
+
+### Changed
+- Tightened `manifest.json` permissions: removed unused `tabs` permission (eliminates *"Read your browsing history"* warning), scoped `content_scripts.matches` and `host_permissions` to supported job boards/ATS hosts + AI API endpoints, and moved Ollama/custom HTTPS endpoints to `optional_host_permissions`.
+- Bumped `manifest.json` version to `1.2.0` and sharpened the Store description (129 chars).
+- Removed local machine path references from `README.md` and replaced personal sample text in `tests/run-tests.html`.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added

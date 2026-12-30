@@ -6,10 +6,12 @@ desktop.ini
 .vscode/
 .idea/
 
-# Logs & temporary files
+# Logs, build outputs & temporary files
 *.log
 *.tmp
 node_modules/
+dist/
+*.zip
 
 # Local secrets / exports (never commit personal data or keys)
 .env

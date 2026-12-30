@@ -4,6 +4,20 @@ ApplyPilot is a privacy-first **Manifest V3 Chrome Extension** with zero build s
 
 ---
 
+## Screenshots
+
+> Full illustrated walkthrough: **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)**
+
+| Apply & Workday Account Helper | LinkedIn Job Scout | Resume Tailor |
+| :---: | :---: | :---: |
+| ![Apply Tab](docs/screenshots/01-apply-tab.png) | ![Scout Tab](docs/screenshots/02-scout-tab.png) | ![Resume Tailor](docs/screenshots/06-resume-tailor.png) |
+
+| Application Tracker | Profile & Resume Import | Multi-Provider AI Settings |
+| :---: | :---: | :---: |
+| ![Tracker Tab](docs/screenshots/03-tracker-tab.png) | ![Profile Tab](docs/screenshots/04-profile-tab.png) | ![Settings Tab](docs/screenshots/05-settings-tab.png) |
+
+---
+
 ## Table of Contents
 1. [Installation (Load Unpacked in Chrome)](#1-installation-load-unpacked-in-chrome)
 2. [Step 1 — Set Up Your Profile & Import from Resume](#2-step-1--set-up-your-profile--import-from-resume)
@@ -24,10 +38,7 @@ ApplyPilot is a privacy-first **Manifest V3 Chrome Extension** with zero build s
 1. Open Chrome and navigate to `chrome://extensions/`.
 2. Turn **ON** **Developer mode** (toggle in the top-right corner).
 3. Click **Load unpacked**.
-4. Select this project folder:
-   ```
-   c:\Users\Yashwanth Reddy\OneDrive\Desktop\GenAI\Alpha
-   ```
+4. Select the cloned repository folder (`applypilot/`, the folder containing `manifest.json`).
 5. Click the puzzle-piece icon in Chrome's toolbar and **pin ApplyPilot**.
 6. *(Optional — to test local demo HTML files)* Click **Details** on the ApplyPilot card and enable **Allow access to file URLs**.
 7. **After any code update:** Go back to `chrome://extensions/` and click the **↻ Reload** icon on ApplyPilot, then refresh any open job tabs.
@@ -198,5 +209,6 @@ In **ApplyPilot → Apply** while viewing any job posting:
 
 ## Additional Documentation
 
+- [docs/USER_GUIDE.md](docs/USER_GUIDE.md) — Illustrated step-by-step guide with screenshots of every tab and workflow.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — MV3 architecture, storage schema, message protocol, security guarantees, and extension guide.
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — Version history and feature notes.

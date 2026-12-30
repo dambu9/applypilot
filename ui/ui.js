@@ -60,6 +60,42 @@
       renderScout();
     } else if (tabName === 'settings') {
       renderPortalAccounts();
+      renderStorageUsage();
+    }
+  }
+
+  function renderStorageUsage() {
+    const textEl = $('storage-usage-text');
+    const barEl = $('storage-usage-bar');
+    if (!textEl || !barEl || !chrome.storage || !chrome.storage.local || !chrome.storage.local.getBytesInUse) {
+      return;
+    }
+    const quotaBytes = chrome.storage.local.QUOTA_BYTES || 10 * 1024 * 1024;
+    chrome.storage.local.getBytesInUse(null, (bytes) => {
+      const used = Number(bytes || 0);
+      const pct = Math.min(100, Math.round((used / quotaBytes) * 100));
+      textEl.textContent = `${formatBytes(used)} / ${formatBytes(quotaBytes)} (${pct}%)`;
+      barEl.style.width = Math.max(pct, used > 0 ? 2 : 0) + '%';
+      barEl.style.background =
+        pct >= 80
+          ? 'var(--danger)'
+          : pct >= 60
+          ? 'var(--warning)'
+          : 'linear-gradient(90deg, #4f46e5, #7c3aed)';
+    });
+  }
+
+  async function requestOptionalAiOriginPermission(providerId, baseUrl) {
+    if (!chrome.permissions || !chrome.permissions.request) return true;
+    if (providerId !== 'ollama' && providerId !== 'custom') return true;
+    try {
+      const parsed = new URL(baseUrl || (providerId === 'ollama' ? 'http://localhost:11434' : ''));
+      const originPattern = `${parsed.protocol}//${parsed.hostname}/*`;
+      const has = await chrome.permissions.contains({ origins: [originPattern] });
+      if (has) return true;
+      return await chrome.permissions.request({ origins: [originPattern] });
+    } catch {
+      return true;
     }
   }
 
@@ -177,9 +213,17 @@
       matchBox.classList.add('hidden');
     }
 
-    // Profile readiness warning banner
+    // Show full 3-step onboarding card for brand-new users (completely blank profile),
+    // otherwise show compact reminder bar if name/email are missing.
+    const isBrandNew =
+      !state.profile.firstName &&
+      !state.profile.fullName &&
+      !state.profile.email &&
+      !state.profile.resume &&
+      !state.profile.resumeText;
     const hasCore = Boolean((state.profile.firstName || state.profile.fullName) && state.profile.email);
-    $('profile-incomplete-banner').classList.toggle('hidden', hasCore);
+    $('onboarding-card').classList.toggle('hidden', !isBrandNew);
+    $('profile-incomplete-banner').classList.toggle('hidden', hasCore || isBrandNew);
 
     renderEasyApplyCard(job.easyApply);
     renderWorkdayCard(job.workday);
@@ -1413,6 +1457,9 @@
     // Apply tab actions
     $('btn-refresh-job').addEventListener('click', scanCurrentTab);
     $('btn-go-profile').addEventListener('click', () => switchTab('profile'));
+    $('btn-onboard-profile').addEventListener('click', () => switchTab('profile'));
+    $('btn-onboard-settings').addEventListener('click', () => switchTab('settings'));
+    $('btn-onboard-scout').addEventListener('click', () => switchTab('scout'));
     $('btn-autofill').addEventListener('click', () => handleAutofill(false));
     $('btn-fill-next').addEventListener('click', () => handleAutofill(true));
     $('btn-undo').addEventListener('click', handleUndo);
@@ -1818,6 +1865,9 @@
           aiModels: Object.assign({}, state.settings.aiModels || {}, { [pid]: $('set-ai-model').value.trim() }),
           aiBaseUrls: Object.assign({}, state.settings.aiBaseUrls || {}, { [pid]: $('set-ai-baseurl').value.trim() })
         };
+        if (pid === 'ollama' || pid === 'custom') {
+          await requestOptionalAiOriginPermission(pid, candidate.aiBaseUrl);
+        }
         const resp = await chrome.runtime.sendMessage({
           type: 'APPLYPILOT_AI_TEST',
           settings: candidate
@@ -1857,6 +1907,7 @@
       renderScout();
       renderTracker();
       renderPortalAccounts();
+      renderStorageUsage();
       renderJobCard();
       showToast('All local data cleared.', 'success');
     });
@@ -1883,6 +1934,7 @@
     renderSettingsForm();
     renderScoutPrefsForm();
     renderPortalAccounts();
+    renderStorageUsage();
     updateTrackerBadge();
     updateScoutBadge();
     await scanCurrentTab();
