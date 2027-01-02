@@ -148,12 +148,14 @@ In **ApplyPilot → Apply** while viewing any job posting:
 ### Keyword Match
 - Automatically compares the job description against your saved profile skills and shows green **matched** chips and amber **`+ missing`** chips.
 
-### Resume Tailor
-1. *(Optional)* Enter a focus note (e.g., `emphasize distributed systems & Java`).
-2. Click:
-   - **Quick Tailor** *(offline, zero API key)* — reorders your Skills section to put matching JD keywords first and flags gaps honestly.
-   - **Gemini Tailor** *(requires Gemini key in Settings)* — rewrites summary and sharpens/reorders bullets using strict anti-hallucination rules, listing **Tailoring Notes** and **`gap:`** chips for missing requirements.
-3. Export your tailored resume:
+### Smart Apply & Resume Tailor (JD-Driven)
+1. On any job posting (or after clicking external **Apply** to Workday / SuccessFactors / Taleo / Greenhouse / Lever), your **Target Job Description** is auto-captured — or click **Capture Tab** / paste any JD directly. The JD persists across tabs so it stays with you during signup and multi-step forms.
+2. Click **Analyze** to see **Required** vs **Preferred** keyword chips, weighted match `%` (required weighted 2×), experience cues, and leadership signals.
+3. *(Optional)* Enter a focus note (e.g., `emphasize Java 21, microservices & leadership`).
+4. Click **Build JD Resume & Prepare Apply** (or **Quick Tailor** offline / **AI Tailor** with your configured provider):
+   - Prioritizes matched **required** keywords first, followed by **preferred** matches — never fabricating missing skills (missing items appear as `req:` / `pref:` / `gap:` chips).
+   - Saves the tailored `.txt` resume as your active autofill attachment and tracks the job.
+5. Export anytime:
    - **Copy** — copy clean text/Markdown
    - **Print / PDF** — opens a single-column ATS-friendly preview (press **Ctrl+P / Cmd+P** → **Save as PDF**)
    - **`.md`** — download Markdown file

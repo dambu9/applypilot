@@ -184,14 +184,39 @@
 
         <div class="card">
           <div class="card-header-row">
-            <h3 class="section-title">Resume Tailor</h3>
+            <h3 class="section-title">Smart Apply &amp; Resume Tailor</h3>
             <div class="inline-actions">
               <button id="btn-tailor-offline" class="chip-btn" type="button">Quick Tailor</button>
-              <button id="btn-tailor-ai" class="chip-btn active" type="button">Gemini Tailor</button>
+              <button id="btn-tailor-ai" class="chip-btn active" type="button">AI Tailor</button>
             </div>
           </div>
-          <input id="tailor-extra-input" type="text" class="input mb-8" placeholder="Optional focus (e.g. emphasize distributed systems & leadership)..." />
-          <textarea id="tailor-resume-output" class="textarea" rows="10" placeholder="Click Quick Tailor (offline) or Gemini Tailor (requires API key in Settings) to tailor your Master Resume for this job..."></textarea>
+
+          <div class="card-header-row" style="margin-bottom:4px;">
+            <span class="match-label">Target Job Description (persists across tabs)</span>
+            <div class="inline-actions">
+              <button id="btn-jd-capture" class="link-btn" type="button" title="Capture & save JD from active tab">Capture Tab</button>
+              <button id="btn-jd-analyze" class="link-btn" type="button" title="Extract required & preferred keywords">Analyze</button>
+              <button id="btn-jd-clear" class="link-btn" type="button" style="color:var(--text-subtle);">Clear</button>
+            </div>
+          </div>
+          <textarea id="tailor-jd-input" class="textarea mb-8" rows="4" placeholder="Paste any Job Description here (or click Capture Tab on a job posting) — saved automatically when you switch to Workday/external Apply portals..."></textarea>
+
+          <div id="jd-analysis-box" class="tailor-notes-box hidden" style="margin-top:0; margin-bottom:8px;">
+            <div class="match-header">
+              <span class="match-label">JD Keyword Breakdown</span>
+              <span id="jd-analysis-meta" class="match-score">—</span>
+            </div>
+            <div id="jd-required-chips" class="chip-group"></div>
+            <div id="jd-preferred-chips" class="chip-group"></div>
+            <ul id="jd-tips-list" class="tailor-notes-list"></ul>
+          </div>
+
+          <input id="tailor-extra-input" type="text" class="input mb-8" placeholder="Optional focus (e.g. emphasize Java 21, microservices & leadership)..." />
+          <button id="btn-prepare-apply" class="btn btn-primary btn-sm mb-8" type="button" style="width:100%;">
+            Build JD Resume &amp; Prepare Apply
+          </button>
+
+          <textarea id="tailor-resume-output" class="textarea" rows="10" placeholder="Click Build JD Resume & Prepare Apply (or Quick Tailor / AI Tailor) to build a tailored resume matching the exact JD keywords..."></textarea>
           <div id="tailor-summary-box" class="tailor-notes-box hidden">
             <div class="match-label">Tailoring Notes</div>
             <ul id="tailor-changes-list" class="tailor-notes-list"></ul>
@@ -203,7 +228,7 @@
             <button id="btn-tailor-md" class="btn btn-secondary btn-sm" type="button">.md</button>
             <button id="btn-tailor-use-file" class="btn btn-secondary btn-sm" type="button" title="Save tailored text resume as active attach file">Use File</button>
           </div>
-          <p class="helper-note">Never fabricates experience or skills — review gaps before applying.</p>
+          <p class="helper-note">Matches required &amp; preferred JD keywords honestly — never fabricates missing skills.</p>
         </div>
       </section>
 

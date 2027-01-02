@@ -2,6 +2,13 @@
 
 All notable changes to **ApplyPilot** are documented here.
 
+## [1.4.0] - 2027-01-02
+
+### Added
+- **Smart Apply & Persistent Job Description (`Apply` tab)**: Added an editable **Target Job Description** box (`Capture Tab`, `Analyze`, `Clear`) persisted in `applypilot_active_jd` so the JD follows you when jumping from LinkedIn/Indeed/Naukri to an external **Apply** portal (Workday, SuccessFactors, Taleo, Greenhouse, Lever).
+- **Deep JD Keyword Analyzer (`analyzeJobDescription`)**: Separates **Required / Must-Have** vs **Preferred / Nice-to-Have** sections, extracts versioned tech (`Java 21`) & uppercase acronyms (`REST`, `AWS`, `SLO`, `ETL`), detects experience & leadership signals (`9+ years`, `Mentoring`, `Architecture`, `People Management`), computes a weighted match score (required weighted 2×), and shows actionable ATS tips.
+- **One-Click `Build JD Resume & Prepare Apply`**: Saves the active JD, builds a tailored resume matched strictly to the JD (AI or offline fallback without fabricating missing skills), attaches it as your active autofill file, and logs the job in Tracker.
+
 ## [1.3.1] - 2026-12-30
 
 ### Changed

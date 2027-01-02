@@ -16,6 +16,7 @@
     applications: [],
     scoutQueue: [],
     portalAccounts: [],
+    activeJd: null,
     ephemeralPassword: '', // NEVER saved to chrome.storage!
     currentTab: null,
     currentJob: null,
@@ -187,10 +188,23 @@
     $('job-location').textContent = loc;
     $('job-location-sep').classList.toggle('hidden', !loc);
 
-    // Skill match calculation
+    // Auto-fill Target Job Description only when empty (never overwrite pasted/captured JD when moving to Workday/external Apply!)
+    const jdInput = $('tailor-jd-input');
+    if (jdInput && !jdInput.value.trim() && job.description && job.description.trim().length >= 80) {
+      jdInput.value = job.description.trim();
+      renderJdAnalysis();
+    } else if (jdInput && jdInput.value.trim()) {
+      renderJdAnalysis();
+    }
+
+    // Skill match calculation (uses pasted/captured JD when available!)
+    const effectiveJd = (jdInput && jdInput.value.trim()) || job.description || '';
     const matchBox = $('job-match-box');
-    const match = Matcher.computeSkillMatch(job.description || '', state.profile);
-    if (match.score !== null && match.jobKeywords.length > 0) {
+    const match = Matcher.analyzeJobDescription
+      ? Matcher.analyzeJobDescription(effectiveJd, state.profile)
+      : Matcher.computeSkillMatch(effectiveJd, state.profile);
+    const totalKw = match.matched.length + match.missing.length;
+    if (match.score !== null && totalKw > 0) {
       matchBox.classList.remove('hidden');
       $('match-score-text').textContent = match.score + '%';
       $('match-progress-bar').style.width = match.score + '%';
@@ -1216,9 +1230,99 @@
     box.classList.remove('hidden');
   }
 
+  function getEffectiveJobForTailor() {
+    const jdInput = $('tailor-jd-input');
+    const typedJd = jdInput ? jdInput.value.trim() : '';
+    const cur = state.currentJob || {};
+    const saved = state.activeJd || {};
+    return {
+      title: (cur.title && cur.title !== 'Untitled Role' && cur.title !== 'Create Account' && cur.title !== 'Sign In' ? cur.title : '') || saved.title || cur.title || '',
+      company: (cur.company && cur.company !== 'Unknown Company' ? cur.company : '') || saved.company || cur.company || '',
+      location: cur.location || saved.location || '',
+      url: cur.url || saved.url || '',
+      ats: cur.ats || saved.ats || '',
+      description: typedJd || cur.description || saved.description || ''
+    };
+  }
+
+  function renderJdAnalysis() {
+    const box = $('jd-analysis-box');
+    const metaEl = $('jd-analysis-meta');
+    const reqEl = $('jd-required-chips');
+    const prefEl = $('jd-preferred-chips');
+    const tipsEl = $('jd-tips-list');
+    if (!box) return null;
+
+    const jdText = $('tailor-jd-input').value.trim();
+    if (!jdText) {
+      box.classList.add('hidden');
+      return null;
+    }
+
+    const analysis = Matcher.analyzeJobDescription(
+      jdText,
+      Object.assign({}, state.profile, {
+        skills: [state.profile.skills, state.profile.resumeText].filter(Boolean).join(', ')
+      })
+    );
+
+    reqEl.innerHTML = '';
+    prefEl.innerHTML = '';
+    tipsEl.innerHTML = '';
+
+    const total = analysis.matched.length + analysis.missing.length;
+    if (total === 0 && !analysis.experienceHint && analysis.leadershipSignals.length === 0) {
+      box.classList.add('hidden');
+      return analysis;
+    }
+
+    const parts = [];
+    if (analysis.score !== null) parts.push(`${analysis.score}% weighted fit`);
+    if (analysis.experienceHint) parts.push(analysis.experienceHint);
+    metaEl.textContent = parts.join(' • ') || 'Analyzed';
+
+    analysis.requiredMatched.slice(0, 8).forEach((kw) => {
+      const span = document.createElement('span');
+      span.className = 'skill-chip matched';
+      span.textContent = '✓ ' + kw;
+      reqEl.appendChild(span);
+    });
+    analysis.requiredMissing.slice(0, 6).forEach((kw) => {
+      const span = document.createElement('span');
+      span.className = 'skill-chip missing';
+      span.textContent = 'req: ' + kw;
+      reqEl.appendChild(span);
+    });
+    analysis.preferredMatched.slice(0, 4).forEach((kw) => {
+      const span = document.createElement('span');
+      span.className = 'skill-chip matched';
+      span.textContent = '+ ' + kw;
+      prefEl.appendChild(span);
+    });
+    analysis.preferredMissing.slice(0, 4).forEach((kw) => {
+      const span = document.createElement('span');
+      span.className = 'skill-chip missing';
+      span.textContent = 'pref: ' + kw;
+      prefEl.appendChild(span);
+    });
+
+    const notes = [...analysis.atsTips];
+    if (analysis.leadershipSignals.length) {
+      notes.unshift(`Role signals: ${analysis.leadershipSignals.join(', ')}`);
+    }
+    notes.slice(0, 4).forEach((t) => {
+      const li = document.createElement('li');
+      li.textContent = t;
+      tipsEl.appendChild(li);
+    });
+
+    box.classList.remove('hidden');
+    return analysis;
+  }
+
   function makeResumeSlug() {
     const p = Matcher.deriveProfile(state.profile);
-    const j = state.currentJob || {};
+    const j = getEffectiveJobForTailor();
     const parts = [p.fullName || 'Resume', j.company || '', j.title || '']
       .filter(Boolean)
       .join('_')
@@ -1228,22 +1332,54 @@
     return parts || 'Tailored_Resume';
   }
 
-  function handleTailorOffline() {
+  async function saveTailoredResumeAsActiveFile(text) {
+    const fileName = makeResumeSlug() + '.txt';
+    const dataUrl = 'data:text/plain;base64,' + encodeUtf8Base64(text);
+    const byteSize = new TextEncoder().encode(text).length;
+    state.profile.resume = {
+      name: fileName,
+      type: 'text/plain',
+      size: byteSize,
+      dataUrl,
+      updatedAt: new Date().toISOString()
+    };
+    await Storage.saveProfile(state.profile);
+    renderProfileForm();
+    return fileName;
+  }
+
+  async function handleTailorOffline() {
     $('btn-tailor-offline').classList.add('active');
     $('btn-tailor-ai').classList.remove('active');
+    const effJob = getEffectiveJobForTailor();
+    if (!effJob.description) {
+      showToast('Paste a Job Description or click Capture Tab first.', 'error');
+      return null;
+    }
+    state.activeJd = await Storage.saveActiveJd(effJob);
+    renderJdAnalysis();
     const result = Matcher.tailorResumeOffline(
       state.profile.resumeText || '',
       state.profile,
-      state.currentJob || {}
+      effJob
     );
     $('tailor-resume-output').value = result.tailoredResume;
     renderTailorSummary(result);
-    showToast('Quick-tailored resume offline!', 'success');
+    showToast('Quick-tailored resume from JD!', 'success');
+    return result;
   }
 
   async function handleTailorAi() {
     $('btn-tailor-ai').classList.add('active');
     $('btn-tailor-offline').classList.remove('active');
+
+    const effJob = getEffectiveJobForTailor();
+    if (!effJob.description) {
+      showToast('Paste a Job Description or click Capture Tab first.', 'error');
+      return null;
+    }
+    state.activeJd = await Storage.saveActiveJd(effJob);
+    renderJdAnalysis();
 
     const aiCfg = Defaults.resolveAiConfig(state.settings);
     if (!state.settings.aiEnabled || !aiCfg.ready) {
@@ -1253,13 +1389,13 @@
           : `Configure ${aiCfg.label} in Settings first.`,
         'error'
       );
-      return;
+      return null;
     }
 
     const out = $('tailor-resume-output');
     const btn = $('btn-tailor-ai');
     btn.disabled = true;
-    out.value = `Tailoring resume with ${aiCfg.shortLabel} (${aiCfg.model})...`;
+    out.value = `Tailoring resume for JD with ${aiCfg.shortLabel} (${aiCfg.model})...`;
 
     try {
       const resp = await chrome.runtime.sendMessage({
@@ -1267,21 +1403,73 @@
         mode: 'tailor-resume',
         masterResume: state.profile.resumeText || '',
         prompt: $('tailor-extra-input').value.trim(),
-        job: state.currentJob || {}
+        job: effJob
       });
 
       if (resp && resp.ok) {
         out.value = resp.tailoredResume || '';
         renderTailorSummary(resp);
         showToast(`Tailored with ${resp.provider || aiCfg.shortLabel} (${resp.model || 'default'})${resp.usedFallback ? ' [fallback]' : ''}!`, 'success');
-      } else {
-        out.value = '';
-        $('tailor-summary-box').classList.add('hidden');
-        showToast((resp && resp.error) || 'AI tailoring failed.', 'error');
+        return resp;
       }
+      out.value = '';
+      $('tailor-summary-box').classList.add('hidden');
+      showToast((resp && resp.error) || 'AI tailoring failed.', 'error');
+      return null;
     } catch (err) {
       out.value = '';
       showToast('Tailoring error: ' + (err.message || err), 'error');
+      return null;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function handlePrepareAndApply() {
+    const effJob = getEffectiveJobForTailor();
+    if (!effJob.description) {
+      showToast('Paste a Job Description or click Capture Tab on a job posting first.', 'error');
+      return;
+    }
+
+    const btn = $('btn-prepare-apply');
+    btn.disabled = true;
+    try {
+      state.activeJd = await Storage.saveActiveJd(effJob);
+      renderJdAnalysis();
+
+      const aiCfg = Defaults.resolveAiConfig(state.settings);
+      const useAi = Boolean(state.settings.aiEnabled && aiCfg.ready);
+      const result = useAi ? await handleTailorAi() : await handleTailorOffline();
+      const tailoredText = $('tailor-resume-output').value.trim();
+
+      if (!result || !tailoredText) {
+        // Fallback to offline tailor if AI returned an error so Prepare & Apply stays productive
+        if (useAi) {
+          const fallback = await handleTailorOffline();
+          if (!fallback) return;
+        } else {
+          return;
+        }
+      }
+
+      const finalText = $('tailor-resume-output').value.trim();
+      const fileName = await saveTailoredResumeAsActiveFile(finalText);
+      if (effJob.url) {
+        await Storage.upsertApplication({
+          title: effJob.title || 'Untitled Role',
+          company: effJob.company || 'Unknown Company',
+          location: effJob.location || '',
+          ats: effJob.ats || Matcher.detectAts(effJob.url),
+          url: effJob.url,
+          status: 'Saved',
+          notes: `Tailored resume ready (${fileName}).`
+        });
+        state.applications = await Storage.getApplications();
+        updateTrackerBadge();
+      }
+      showResultBanner(`JD Resume built & set as active file (${fileName})! Ready to autofill or Print/PDF.`, '');
+      showToast(`Prepared ${fileName} & tracked job!`, 'success');
     } finally {
       btn.disabled = false;
     }
@@ -1683,7 +1871,44 @@
       }
     });
 
-    // Resume Tailor actions
+    // Resume Tailor & Smart Apply actions
+    $('btn-jd-capture').addEventListener('click', async () => {
+      await scanCurrentTab();
+      const desc = (state.currentJob && state.currentJob.description) || '';
+      if (!desc) {
+        showToast('No job description detected on this tab — paste it manually.', 'error');
+        return;
+      }
+      $('tailor-jd-input').value = desc;
+      state.activeJd = await Storage.saveActiveJd(state.currentJob);
+      renderJdAnalysis();
+      renderJobCard();
+      showToast('Captured & saved JD for cross-tab tailoring!', 'success');
+    });
+    $('btn-jd-analyze').addEventListener('click', async () => {
+      const eff = getEffectiveJobForTailor();
+      if (!eff.description) {
+        showToast('Paste a Job Description first.', 'error');
+        return;
+      }
+      state.activeJd = await Storage.saveActiveJd(eff);
+      renderJdAnalysis();
+      renderJobCard();
+      showToast('Analyzed required & preferred JD keywords!', 'success');
+    });
+    $('btn-jd-clear').addEventListener('click', async () => {
+      $('tailor-jd-input').value = '';
+      $('jd-analysis-box').classList.add('hidden');
+      state.activeJd = await Storage.saveActiveJd(null);
+      renderJobCard();
+    });
+    $('tailor-jd-input').addEventListener('change', async () => {
+      const eff = getEffectiveJobForTailor();
+      state.activeJd = eff.description ? await Storage.saveActiveJd(eff) : await Storage.saveActiveJd(null);
+      renderJdAnalysis();
+      renderJobCard();
+    });
+    $('btn-prepare-apply').addEventListener('click', handlePrepareAndApply);
     $('btn-tailor-offline').addEventListener('click', handleTailorOffline);
     $('btn-tailor-ai').addEventListener('click', handleTailorAi);
     $('btn-tailor-copy').addEventListener('click', async () => {
@@ -1711,18 +1936,7 @@
     $('btn-tailor-use-file').addEventListener('click', async () => {
       const text = $('tailor-resume-output').value.trim();
       if (!text) return showToast('Tailor a resume first.', 'error');
-      const fileName = makeResumeSlug() + '.txt';
-      const dataUrl = 'data:text/plain;base64,' + encodeUtf8Base64(text);
-      const byteSize = new TextEncoder().encode(text).length;
-      state.profile.resume = {
-        name: fileName,
-        type: 'text/plain',
-        size: byteSize,
-        dataUrl,
-        updatedAt: new Date().toISOString()
-      };
-      await Storage.saveProfile(state.profile);
-      renderProfileForm();
+      const fileName = await saveTailoredResumeAsActiveFile(text);
       showToast(`Set ${fileName} as active autofill resume!`, 'success');
     });
 
@@ -1956,7 +2170,10 @@
       state.applications = [];
       state.scoutQueue = [];
       state.portalAccounts = [];
+      state.activeJd = null;
       state.ephemeralPassword = '';
+      if ($('tailor-jd-input')) $('tailor-jd-input').value = '';
+      if ($('jd-analysis-box')) $('jd-analysis-box').classList.add('hidden');
       renderProfileForm();
       renderSettingsForm();
       renderScoutPrefsForm();
@@ -1970,13 +2187,14 @@
   }
 
   async function init() {
-    const [profile, settings, applications, scoutQueue, scoutPrefs, portalAccounts] = await Promise.all([
+    const [profile, settings, applications, scoutQueue, scoutPrefs, portalAccounts, activeJd] = await Promise.all([
       Storage.getProfile(),
       Storage.getSettings(),
       Storage.getApplications(),
       Storage.getScoutQueue(),
       Storage.getScoutPrefs(),
-      Storage.getPortalAccounts()
+      Storage.getPortalAccounts(),
+      Storage.getActiveJd()
     ]);
     state.profile = profile;
     state.settings = settings;
@@ -1984,8 +2202,12 @@
     state.scoutQueue = scoutQueue;
     state.scoutPrefs = scoutPrefs;
     state.portalAccounts = portalAccounts;
+    state.activeJd = activeJd;
 
     bindEvents();
+    if (activeJd && activeJd.description && $('tailor-jd-input')) {
+      $('tailor-jd-input').value = activeJd.description;
+    }
     renderProfileForm();
     renderSettingsForm();
     renderScoutPrefsForm();
@@ -1994,6 +2216,7 @@
     updateTrackerBadge();
     updateScoutBadge();
     await scanCurrentTab();
+    renderJdAnalysis();
     renderTemplateDraftIfEmpty();
   }
 

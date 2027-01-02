@@ -717,26 +717,209 @@
     return lines.join('\n').trim();
   }
 
+  function splitJdSections(jdText) {
+    const raw = String(jdText || '');
+    const lines = raw.split(/\r?\n/);
+    let current = 'general';
+    const buckets = { required: [], preferred: [], general: [] };
+
+    const reqHdr = /\b(required|requirements|must[ -]have|minimum qualifications|basic qualifications|what you bring|who you are|key skills|mandatory|essential)\b/i;
+    const prefHdr = /\b(preferred|nice[ -]to[ -]have|bonus|good to have|plus|desired|additional qualifications|optional)\b/i;
+    const otherHdr = /\b(about (us|the company|the team)|benefits|perks|compensation|salary|equal opportunity|eeo|responsibilities|what you'?ll do|day[ -]to[ -]day)\b/i;
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const isBullet = /^[-*•]\s+/.test(trimmed);
+      const hasTrailingContent = /:\s+\S+/.test(trimmed);
+      const isHeader = !isBullet && !hasTrailingContent && !trimmed.endsWith('.') && trimmed.length <= 60;
+      if (isHeader) {
+        if (prefHdr.test(trimmed)) {
+          current = 'preferred';
+          continue;
+        }
+        if (reqHdr.test(trimmed)) {
+          current = 'required';
+          continue;
+        }
+        if (otherHdr.test(trimmed)) {
+          current = 'general';
+          continue;
+        }
+      }
+      buckets[current].push(trimmed);
+    }
+
+    return {
+      requiredText: buckets.required.join('\n'),
+      preferredText: buckets.preferred.join('\n'),
+      generalText: buckets.general.join('\n')
+    };
+  }
+
+  function extractDynamicTechTerms(text) {
+    const raw = String(text || '');
+    const found = new Set();
+    const stopAcronyms = new Set([
+      'THE', 'AND', 'FOR', 'NOT', 'YOU', 'OUR', 'ARE', 'ALL', 'ANY', 'NEW', 'WHO', 'HOW', 'CAN', 'HAS', 'HAD', 'BUT',
+      'USA', 'INDIA', 'UTC', 'EST', 'PST', 'IST', 'GMT', 'CEO', 'CTO', 'VP', 'HR', 'JD', 'CV', 'EEO', 'PDF', 'DOC',
+      'YES', 'REQ', 'MIN', 'MAX', 'PREF', 'LTD', 'INC', 'LLC', 'COM', 'ORG', 'NET', 'FAQ', 'URL', 'ID'
+    ]);
+
+    // Capture meaningful uppercase tech acronyms (2-7 chars) e.g. REST, SOAP, AWS, GCP, IAM, SQL, ETL, TDD, BDD, SaaS, SLO, SLA
+    const acrMatches = raw.match(/\b[A-Z][A-Z0-9/+.#-]{1,6}\b/g) || [];
+    for (const m of acrMatches) {
+      const clean = m.replace(/[.,;:]+$/, '');
+      if (clean.length < 2 || stopAcronyms.has(clean)) continue;
+      if (/^\d+$/.test(clean)) continue;
+      if (/^[A-Z]{2,6}$/.test(clean) || /[0-9/+.#]/.test(clean)) {
+        found.add(clean.toLowerCase());
+      }
+    }
+
+    // Capture versioned technologies e.g. "Java 17", "Java 21", "Python 3", "Angular 16"
+    const verMatches = raw.match(/\b(java|python|node|angular|react|spring boot|spring|dotnet|\.net|c\+\+|go)\s+\d{1,2}\b/gi) || [];
+    for (const vm of verMatches) {
+      found.add(vm.toLowerCase().replace(/\s+/g, ' ').trim());
+    }
+
+    return Array.from(found);
+  }
+
+  function analyzeJobDescription(jdText, profile) {
+    const raw = String(jdText || '').trim();
+    if (!raw) {
+      return {
+        score: null,
+        requiredMatched: [],
+        requiredMissing: [],
+        preferredMatched: [],
+        preferredMissing: [],
+        matched: [],
+        missing: [],
+        experienceHint: '',
+        leadershipSignals: [],
+        atsTips: []
+      };
+    }
+
+    const sections = splitJdSections(raw);
+    const hasExplicitSections = Boolean(sections.requiredText || sections.preferredText);
+    const reqSource = hasExplicitSections ? sections.requiredText + '\n' + sections.generalText : raw;
+    const prefSource = sections.preferredText;
+
+    const reqSet = new Set([
+      ...extractKeywordsFromText(reqSource),
+      ...extractDynamicTechTerms(reqSource)
+    ]);
+    const prefSet = new Set([
+      ...extractKeywordsFromText(prefSource),
+      ...extractDynamicTechTerms(prefSource)
+    ]);
+    // Remove duplicates from preferred if already required
+    for (const k of reqSet) prefSet.delete(k);
+
+    const userSkills = new Set(parseUserSkills(profile));
+    const userRaw = String([
+      profile && profile.skills,
+      profile && profile.summary,
+      profile && profile.currentTitle,
+      profile && profile.resumeText
+    ].filter(Boolean).join(' ')).toLowerCase();
+
+    const isMatched = (kw) => {
+      if (userSkills.has(kw)) return true;
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(?:^|[^a-z0-9+#])${escaped}(?:$|[^a-z0-9+#])`, 'i');
+      return regex.test(userRaw);
+    };
+
+    const requiredMatched = [];
+    const requiredMissing = [];
+    for (const kw of reqSet) {
+      if (isMatched(kw)) requiredMatched.push(kw);
+      else requiredMissing.push(kw);
+    }
+
+    const preferredMatched = [];
+    const preferredMissing = [];
+    for (const kw of prefSet) {
+      if (isMatched(kw)) preferredMatched.push(kw);
+      else preferredMissing.push(kw);
+    }
+
+    const totalWeight = (reqSet.size * 2) + prefSet.size;
+    const matchedWeight = (requiredMatched.length * 2) + preferredMatched.length;
+    const score = totalWeight > 0 ? Math.round((matchedWeight / totalWeight) * 100) : null;
+
+    const expMatch = raw.match(/\b(\d{1,2})\s*\+?\s*(?:to\s*\d{1,2}\s*)?years?\s+(?:of\s+)?(?:experience|software|engineering)/i);
+    const experienceHint = expMatch ? `${expMatch[1]}+ years` : '';
+
+    const leadershipSignals = [];
+    const leadChecks = [
+      { label: 'Mentoring', pat: /\bmentor(ing|ship)?\b/i },
+      { label: 'Architecture', pat: /\barchitect(ure|ing)?\b/i },
+      { label: 'People Management', pat: /\b(engineering manager|manage a team|direct reports|hiring|performance reviews)\b/i },
+      { label: 'Cross-functional', pat: /\bcross[- ]functional\b/i },
+      { label: 'Stakeholders', pat: /\bstakeholder/i },
+      { label: 'System Design', pat: /\bsystem design\b/i }
+    ];
+    for (const chk of leadChecks) {
+      if (chk.pat.test(raw)) leadershipSignals.push(chk.label);
+    }
+
+    const atsTips = [];
+    if (requiredMatched.length > 0) {
+      atsTips.push(`Surface top matched required skills (${requiredMatched.slice(0, 4).join(', ')}) in your Summary & Skills.`);
+    }
+    if (requiredMissing.length > 0) {
+      atsTips.push(`Required JD gaps not seen in your resume: ${requiredMissing.slice(0, 5).join(', ')} — only add if you truly have them.`);
+    }
+    if (experienceHint) {
+      atsTips.push(`Mention your years of experience clearly (JD asks for ${experienceHint}).`);
+    }
+
+    return {
+      score,
+      requiredMatched,
+      requiredMissing,
+      preferredMatched,
+      preferredMissing,
+      matched: [...requiredMatched, ...preferredMatched],
+      missing: [...requiredMissing, ...preferredMissing],
+      experienceHint,
+      leadershipSignals,
+      atsTips
+    };
+  }
+
   function tailorResumeOffline(masterText, profile, job) {
     const p = deriveProfile(profile);
     const j = job || {};
     const baseText = String(masterText || '').trim() || buildMasterResumeFallback(p);
-    const match = computeSkillMatch(j.description || '', Object.assign({}, p, { skills: [p.skills, baseText].filter(Boolean).join(', ') }));
+    const analysis = analyzeJobDescription(
+      j.description || '',
+      Object.assign({}, p, { skills: [p.skills, baseText].filter(Boolean).join(', ') })
+    );
 
     const rawSkills = String(p.skills || '')
       .split(/[,;\n|]+/)
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const matchedSet = new Set(match.matched.map((k) => k.toLowerCase()));
-    const prioritizedSkills = [];
+    const reqMatchedSet = new Set(analysis.requiredMatched.map((k) => k.toLowerCase()));
+    const prefMatchedSet = new Set(analysis.preferredMatched.map((k) => k.toLowerCase()));
+    const reqSkills = [];
+    const prefSkills = [];
     const otherSkills = [];
     for (const sk of rawSkills) {
-      if (matchedSet.has(sk.toLowerCase())) prioritizedSkills.push(sk);
+      const low = sk.toLowerCase();
+      if (reqMatchedSet.has(low)) reqSkills.push(sk);
+      else if (prefMatchedSet.has(low)) prefSkills.push(sk);
       else otherSkills.push(sk);
     }
 
-    const orderedSkills = [...prioritizedSkills, ...otherSkills];
+    const orderedSkills = [...reqSkills, ...prefSkills, ...otherSkills];
     const targetHeader = j.title
       ? `Target Role: ${j.title}${j.company ? ' at ' + j.company : ''}`
       : '';
@@ -748,26 +931,32 @@
       output = output.replace(/(##\s*Skills\s*\r?\n)([^\r\n#][^\r\n]*)/i, (_, hdr) => {
         return hdr + orderedSkills.join(', ');
       });
-      changesSummary.push(`Reordered Skills section to put ${prioritizedSkills.length} matching keyword(s) first.`);
-    } else if (match.matched.length > 0) {
+      changesSummary.push(`Reordered Skills: ${reqSkills.length} required match(es) first, ${prefSkills.length} preferred next.`);
+    } else if (analysis.matched.length > 0) {
       output =
         output +
-        `\n\n## Highlighted Relevant Skills\n${match.matched.join(', ')}`;
-      changesSummary.push(`Appended ${match.matched.length} matching JD keyword(s) supported by your profile.`);
+        `\n\n## Highlighted Relevant Skills\n${analysis.matched.slice(0, 14).join(', ')}`;
+      changesSummary.push(`Appended ${analysis.matched.slice(0, 14).length} matching JD keyword(s) supported by your profile.`);
     }
 
     if (targetHeader) {
-      changesSummary.push(`Aligned header focus for ${j.title}${j.company ? ' at ' + j.company : ''}.`);
+      changesSummary.push(`Aligned focus for ${j.title}${j.company ? ' at ' + j.company : ''}.`);
     }
-    if (match.missing.length > 0) {
-      changesSummary.push(`Not added (verify if you have these): ${match.missing.slice(0, 8).join(', ')}.`);
+    if (analysis.experienceHint) {
+      changesSummary.push(`JD experience target: ${analysis.experienceHint}.`);
+    }
+    if (analysis.requiredMissing.length > 0) {
+      changesSummary.push(`Required gaps (NOT fabricated — add only if true): ${analysis.requiredMissing.slice(0, 8).join(', ')}.`);
+    } else if (analysis.missing.length > 0) {
+      changesSummary.push(`Preferred gaps (verify if applicable): ${analysis.missing.slice(0, 6).join(', ')}.`);
     }
 
     return {
       tailoredResume: output.trim(),
-      emphasizedKeywords: match.matched.slice(0, 12),
-      gapsToAddress: match.missing.slice(0, 10),
-      changesSummary
+      emphasizedKeywords: [...analysis.requiredMatched, ...analysis.preferredMatched].slice(0, 14),
+      gapsToAddress: [...analysis.requiredMissing, ...analysis.preferredMissing].slice(0, 10),
+      changesSummary,
+      analysis
     };
   }
 
@@ -1006,6 +1195,7 @@
     detectAts,
     extractKeywordsFromText,
     computeSkillMatch,
+    analyzeJobDescription,
     renderTemplate,
     buildMasterResumeFallback,
     tailorResumeOffline,

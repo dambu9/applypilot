@@ -468,6 +468,39 @@
         assertEq(A.detectScoutPortal('https://careers.acme.com/openings'), null);
       });
 
+      // 14. Deep JD Keyword Analyzer tests
+      test('analyzes required vs preferred keywords, versioned tech, and leadership signals', () => {
+        const jd = [
+          'Requirements:',
+          '- 8+ years of experience with Java 21, Spring Boot, Microservices, and AWS.',
+          '- Experience mentoring engineers and owning system design.',
+          'Preferred:',
+          '- Nice to have: Kafka and Terraform.'
+        ].join('\n');
+        const res = M.analyzeJobDescription(jd, {
+          skills: 'Java, Spring Boot, Microservices, AWS, Kafka, Mentoring, System Design',
+          resumeText: '8 years Java 21 Spring Boot Microservices AWS Kafka mentoring system design'
+        });
+        assertTrue(res.requiredMatched.includes('java 21'), 'expected java 21 matched');
+        assertTrue(res.requiredMatched.includes('spring boot'), 'expected spring boot matched');
+        assertTrue(res.preferredMatched.includes('kafka'), 'expected kafka preferred matched');
+        assertTrue(res.preferredMissing.includes('terraform'), 'expected terraform preferred missing');
+        assertEq(res.experienceHint, '8+ years');
+        assertTrue(res.leadershipSignals.includes('Mentoring'));
+        assertTrue(res.leadershipSignals.includes('System Design'));
+        assertTrue(res.score >= 80, 'expected weighted score >= 80, got ' + res.score);
+      });
+
+      test('offline tailor puts required matches before preferred matches', () => {
+        const jd = 'Requirements:\nReact, AWS\nPreferred:\nFigma';
+        const res = M.tailorResumeOffline(
+          '# Alex\n\n## Skills\nFigma, AWS, Python, React',
+          { skills: 'Figma, AWS, Python, React' },
+          { title: 'Lead Frontend', company: 'Beta', description: jd }
+        );
+        assertTrue(res.tailoredResume.includes('AWS, React, Figma, Python'), 'expected required first: ' + res.tailoredResume);
+      });
+
       // Summary
       results.push('---');
       results.push(`SUMMARY: ${passed} passed, ${failed} failed`);

@@ -219,7 +219,8 @@ Best regards,
     'aws', 'azure', 'gcp', 'google cloud', 'docker', 'kubernetes', 'k8s', 'terraform', 'ansible', 'jenkins', 'github actions', 'ci/cd', 'linux', 'nginx',
     'postgresql', 'postgres', 'mysql', 'mongodb', 'redis', 'elasticsearch', 'dynamodb', 'bigquery', 'snowflake', 'kafka', 'rabbitmq', 'airflow', 'spark', 'dbt',
     'machine learning', 'deep learning', 'nlp', 'llm', 'genai', 'generative ai', 'rag', 'langchain', 'pytorch', 'tensorflow', 'scikit-learn', 'pandas', 'numpy', 'openai', 'transformers', 'computer vision',
-    'git', 'agile', 'scrum', 'jira', 'figma', 'product management', 'a/b testing', 'data analysis', 'tableau', 'power bi', 'excel', 'analytics', 'cybersecurity', 'oauth', 'jwt', 'microservices', 'distributed systems', 'system design', 'unit testing', 'playwright', 'cypress', 'jest', 'pytest'
+    'git', 'agile', 'scrum', 'jira', 'figma', 'product management', 'a/b testing', 'data analysis', 'tableau', 'power bi', 'excel', 'analytics', 'cybersecurity', 'oauth', 'jwt', 'microservices', 'distributed systems', 'system design', 'unit testing', 'playwright', 'cypress', 'jest', 'pytest',
+    'spring cloud', 'hibernate', 'jpa', 'maven', 'gradle', 'junit', 'mockito', 'swagger', 'openapi', 'soap', 'websockets', 'event-driven', 'cqrs', 'tdd', 'bdd', 'ddd', 'clean architecture', 'observability', 'prometheus', 'grafana', 'opentelemetry', 'splunk', 'datadog', 'elk', 'helm', 'istio', 'eks', 'gke', 'aks', 's3', 'lambda', 'sqs', 'sns', 'iam', 'vpc', 'cloudformation', 'oracle', 'db2', 'cassandra', 'neo4j', 'vector db', 'pinecone', 'pgvector', 'mcp', 'agentic', 'prompt engineering', 'fine-tuning', 'azure devops', 'gitlab ci', 'bitbucket', 'sonarqube', 'selenium', 'postman', 'security', 'soc2', 'gdpr', 'pci', 'hipaa', 'mentoring', 'stakeholder management', 'architecture', 'scalability', 'high availability', 'latency'
   ];
 
   const DEFAULT_SCOUT_PREFS = {
@@ -251,7 +252,8 @@ Best regards,
     APPLICATIONS: 'applypilot_applications',
     SCOUT_QUEUE: 'applypilot_scout_queue',
     SCOUT_PREFS: 'applypilot_scout_prefs',
-    PORTAL_ACCOUNTS: 'applypilot_portal_accounts'
+    PORTAL_ACCOUNTS: 'applypilot_portal_accounts',
+    ACTIVE_JD: 'applypilot_active_jd'
   };
 
   function normalizeAiBaseUrl(baseUrl, fallback) {

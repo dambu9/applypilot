@@ -240,6 +240,29 @@
     return next;
   }
 
+  async function getActiveJd() {
+    const saved = await storageGet(STORAGE_KEYS.ACTIVE_JD);
+    return saved && typeof saved === 'object' ? saved : null;
+  }
+
+  async function saveActiveJd(entry) {
+    if (!entry) {
+      await storageSet({ [STORAGE_KEYS.ACTIVE_JD]: null });
+      return null;
+    }
+    const clean = {
+      title: String(entry.title || '').trim(),
+      company: String(entry.company || '').trim(),
+      location: String(entry.location || '').trim(),
+      url: String(entry.url || '').trim(),
+      ats: String(entry.ats || '').trim(),
+      description: String(entry.description || '').trim().slice(0, 12000),
+      updatedAt: new Date().toISOString()
+    };
+    await storageSet({ [STORAGE_KEYS.ACTIVE_JD]: clean });
+    return clean;
+  }
+
   async function clearAllData() {
     await new Promise((resolve) => getArea().clear(resolve));
   }
@@ -295,6 +318,8 @@
     getPortalAccounts,
     recordPortalAccount,
     deletePortalAccount,
+    getActiveJd,
+    saveActiveJd,
     clearAllData,
     applicationsToCsv
   };

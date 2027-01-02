@@ -475,19 +475,19 @@ async function handleAiGenerate(payload) {
       String(payload.masterResume || profile.resumeText || '').trim() ||
       ApplyPilotMatcher.buildMasterResumeFallback(profile);
 
-    const skillMatch = ApplyPilotMatcher.computeSkillMatch(
+    const analysis = ApplyPilotMatcher.analyzeJobDescription(
       job.description || '',
       Object.assign({}, profile, { skills: [profile.skills, masterResume].filter(Boolean).join(', ') })
     );
 
     const systemInstruction = [
-      'You are an expert ATS-friendly resume editor.',
+      'You are an expert ATS-friendly resume strategist and editor.',
       'STRICT TRUTHFULNESS RULES:',
       '- NEVER fabricate jobs, employers, titles, degrees, certifications, metrics, years, or skills that are not supported by the master resume or candidate profile.',
-      '- You MAY tailor the Summary headline, reorder Skills and bullet points to emphasize the most relevant experience first, and naturally sharpen phrasing to mirror legitimate job-description terminology.',
+      '- Optimize specifically for the provided Job Description: rewrite the Summary headline, reorder Skills so REQUIRED matched keywords appear first, reorder/sharpen bullet points to naturally mirror exact JD terminology where legitimately backed by experience, and surface leadership/experience fit.',
       '- Use clean single-column Markdown (# Name, ## Section, ### Role, - bullet points).',
       'Return valid JSON ONLY matching this exact schema:',
-      '{"tailoredResume": "string (full tailored Markdown resume)", "changesSummary": ["string (concise change note)"], "emphasizedKeywords": ["string"], "gapsToAddress": ["string (JD requirements not clearly backed by the resume)"]}'
+      '{"tailoredResume": "string (full tailored Markdown resume)", "changesSummary": ["string (concise change note)"], "emphasizedKeywords": ["string"], "gapsToAddress": ["string (required/preferred JD skills NOT clearly backed by the resume)"]}'
     ].join('\n');
 
     const userContent = [
@@ -505,15 +505,19 @@ async function handleAiGenerate(payload) {
       `Role: ${job.title || 'N/A'}`,
       `Company: ${job.company || 'N/A'}`,
       `Location: ${job.location || 'N/A'}`,
-      `Matched Keywords Detected: ${skillMatch.matched.join(', ') || 'None'}`,
-      `Missing Keywords Detected (do NOT invent these): ${skillMatch.missing.join(', ') || 'None'}`,
-      `Job Description:\n${String(job.description || '').slice(0, 4500)}`,
+      `Experience Hint: ${analysis.experienceHint || 'Not specified'}`,
+      `Leadership/Domain Signals: ${analysis.leadershipSignals.join(', ') || 'None'}`,
+      `REQUIRED Matched Keywords (prioritize first!): ${analysis.requiredMatched.join(', ') || 'None'}`,
+      `REQUIRED Missing Keywords (do NOT invent!): ${analysis.requiredMissing.join(', ') || 'None'}`,
+      `Preferred Matched Keywords: ${analysis.preferredMatched.join(', ') || 'None'}`,
+      `Preferred Missing Keywords (do NOT invent!): ${analysis.preferredMissing.join(', ') || 'None'}`,
+      `Full Job Description:\n${String(job.description || '').slice(0, 6000)}`,
       promptText ? `\nExtra user instructions:\n${promptText}` : ''
     ].join('\n');
 
     const aiRes = await callAiProvider(settings, systemInstruction, userContent, {
-      maxTokens: 2200,
-      temperature: 0.35,
+      maxTokens: 2600,
+      temperature: 0.3,
       jsonMode: true
     });
     if (!aiRes.ok) return aiRes;
@@ -526,8 +530,9 @@ async function handleAiGenerate(payload) {
         model: aiRes.model,
         tailoredResume: parsed.tailoredResume.trim(),
         changesSummary: Array.isArray(parsed.changesSummary) ? parsed.changesSummary : [],
-        emphasizedKeywords: Array.isArray(parsed.emphasizedKeywords) ? parsed.emphasizedKeywords : skillMatch.matched.slice(0, 10),
-        gapsToAddress: Array.isArray(parsed.gapsToAddress) ? parsed.gapsToAddress : skillMatch.missing.slice(0, 10)
+        emphasizedKeywords: Array.isArray(parsed.emphasizedKeywords) ? parsed.emphasizedKeywords : analysis.matched.slice(0, 12),
+        gapsToAddress: Array.isArray(parsed.gapsToAddress) ? parsed.gapsToAddress : analysis.missing.slice(0, 10),
+        analysis
       };
     }
 
@@ -538,8 +543,9 @@ async function handleAiGenerate(payload) {
       model: aiRes.model,
       tailoredResume: aiRes.text,
       changesSummary: [`Tailored using ${aiRes.provider} (${aiRes.model}).`],
-      emphasizedKeywords: skillMatch.matched.slice(0, 10),
-      gapsToAddress: skillMatch.missing.slice(0, 10)
+      emphasizedKeywords: analysis.matched.slice(0, 12),
+      gapsToAddress: analysis.missing.slice(0, 10),
+      analysis
     };
   }
 
